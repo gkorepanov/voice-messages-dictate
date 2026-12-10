@@ -17,8 +17,10 @@ class OpenAICompatibleTranscriptionService {
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(model.apiKey)", forHTTPHeaderField: "Authorization")
 
+        let trimmedURL = VoiceMessages.isAPI(url) ? await VoiceMessagesPauseTrimmer.trimmed(audioURL) : nil
+        defer { trimmedURL.map { try? FileManager.default.removeItem(at: $0) } }
         let body = try buildRequestBody(
-            audioURL: audioURL, modelName: model.modelName, boundary: boundary, context: context)
+            audioURL: trimmedURL ?? audioURL, modelName: model.modelName, boundary: boundary, context: context)
         // Ephemeral session per request: the shared session persists Alt-Svc and upgrades
         // new connections to HTTP/3, but QUIC bulk uploads blackhole behind VPNs that drop
         // full-size UDP datagrams (e.g. GlobalProtect), timing out large audio uploads.

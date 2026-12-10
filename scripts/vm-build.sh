@@ -10,13 +10,13 @@ cd "${0:A:h}/.."
 
 identity="${SIGN_IDENTITY:-Voice Messages Dictate Signing}"
 security find-identity -v -p codesigning | grep -qF "\"$identity\"" || identity=-
+# Hardened runtime and a secure timestamp are what notarization checks.
+timestamp=()
+[[ "$identity" == "Developer ID"* ]] && timestamp=(--timestamp)
 if [[ "$identity" == "-" ]]; then
     signing=(CODE_SIGNING_REQUIRED=NO)
-elif [[ "$identity" == "Developer ID"* ]]; then
-    # Hardened runtime and a secure timestamp are what notarization checks.
-    signing=(CODE_SIGNING_REQUIRED=YES OTHER_CODE_SIGN_FLAGS=--timestamp)
 else
-    signing=(CODE_SIGNING_REQUIRED=YES)
+    signing=(CODE_SIGNING_REQUIRED=YES OTHER_CODE_SIGN_FLAGS="${timestamp[*]}")
 fi
 echo "Signing with: $identity"
 
@@ -28,10 +28,16 @@ xcodebuild -project VoiceInk.xcodeproj -scheme VoiceInk -configuration Release \
     DEVELOPMENT_TEAM= \
     CODE_SIGN_ENTITLEMENTS="$PWD/VoiceInk/VoiceInk.local.entitlements" \
     'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) LOCAL_BUILD' \
-    ONLY_ACTIVE_ARCH=YES \
+    ONLY_ACTIVE_ARCH=YES DEPLOYMENT_POSTPROCESSING=YES \
     -skipPackagePluginValidation -skipMacroValidation \
     "$@" build
 
 app=".local-build/Build/Products/Release/Voice Messages Dictate.app"
+# Not shipped, all hidden in this app's UI: on-device AI enhancement (VoiceInk Refine) and the local
+# whisper.cpp / transcribe.cpp engines with whisper's VAD model. The app weak-links whisper and
+# CTranscribe (OTHER_LDFLAGS), so it starts without them. Delete these lines to ship them again.
+rm -rf "$app/Contents/XPCServices" "$app/Contents/Frameworks/"{whisper,CTranscribe}.framework \
+    "$app/Contents/Resources/ggml-silero-v5.1.2.bin"
+codesign --force --sign "$identity" --preserve-metadata=entitlements,flags,runtime "${timestamp[@]}" "$app"
 codesign --verify --deep --strict "$app"
 echo "Built: $PWD/$app"
