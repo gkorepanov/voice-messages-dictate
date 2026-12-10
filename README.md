@@ -41,7 +41,7 @@ Changes from VoiceInk:
 Requires Xcode 26 on an Apple Silicon Mac.
 
 ```sh
-./scripts/vm-build.sh       # ad-hoc signed app in .local-build/Build/Products/Release
+./scripts/vm-build.sh       # app in .local-build/Build/Products/Release (signing: see the script header)
 ./scripts/vm-icons.sh       # re-render icons from design/*.svg (needs librsvg)
 ./scripts/vm-release.sh 1.1 # signed release + appcast entry (see the script header)
 ```
