@@ -261,6 +261,14 @@ struct RecorderModeButton: View {
     }
 
     var body: some View {
+        if VoiceMessages.simplifiedUI {
+            Color.clear.frame(width: buttonSize, height: buttonSize).padding(padding)
+        } else {
+            modeButton
+        }
+    }
+
+    private var modeButton: some View {
         RecorderToggleButton(
             isEnabled: !modeManager.enabledConfigurations.isEmpty,
             icon: modeManager.enabledConfigurations.isEmpty

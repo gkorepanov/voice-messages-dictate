@@ -29,15 +29,22 @@ struct AppSidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SidebarSearchField(
-                text: $searchText,
-                focusRequest: searchFocusRequest,
-                onSubmit: onSearchSubmit,
-                onMove: onSearchMove
-            )
-            .padding(.horizontal, SidebarLayout.horizontalInset)
-            .padding(.top, SidebarLayout.topInset)
-            .padding(.bottom, 12)
+            if VoiceMessages.simplifiedUI {
+                VoiceMessagesSidebarHeader()
+                    .padding(.horizontal, SidebarLayout.horizontalInset + 6)
+                    .padding(.top, SidebarLayout.topInset)
+                    .padding(.bottom, 16)
+            } else {
+                SidebarSearchField(
+                    text: $searchText,
+                    focusRequest: searchFocusRequest,
+                    onSubmit: onSearchSubmit,
+                    onMove: onSearchMove
+                )
+                .padding(.horizontal, SidebarLayout.horizontalInset)
+                .padding(.top, SidebarLayout.topInset)
+                .padding(.bottom, 12)
+            }
 
             navigation
         }
@@ -55,11 +62,11 @@ struct AppSidebar: View {
 
     private var navigation: some View {
         VStack(spacing: 0) {
-            rows(ViewType.primaryItems)
+            rows(ViewType.primaryItems.filter(\.isVisible))
 
             Spacer(minLength: 16)
 
-            rows(ViewType.secondaryItems)
+            rows(ViewType.secondaryItems.filter(\.isVisible))
                 .padding(.bottom, SidebarLayout.bottomInset)
         }
         .focusable()
@@ -198,6 +205,7 @@ extension ViewType {
 
     static let primaryItems: [ViewType] = [
         .dashboard,
+        .voiceMessages,
         .modes,
         .transcribeAudio,
         .history,
@@ -212,7 +220,11 @@ extension ViewType {
     ]
 
     static var sidebarOrder: [ViewType] {
-        primaryItems + secondaryItems
+        (primaryItems + secondaryItems).filter(\.isVisible)
+    }
+
+    var isVisible: Bool {
+        !VoiceMessages.hiddenPages.contains(self)
     }
 
     var displayName: String {
@@ -234,6 +246,7 @@ extension ViewType {
     var sidebarTint: Color {
         switch self {
         case .dashboard: return AppTheme.Sidebar.dashboard
+        case .voiceMessages: return AppTheme.Sidebar.dashboard
         case .modes: return AppTheme.Sidebar.modes
         case .models: return AppTheme.Sidebar.models
         case .audio: return AppTheme.Sidebar.fallback
@@ -248,6 +261,7 @@ extension ViewType {
     var icon: String {
         switch self {
         case .dashboard: return "gauge.medium"
+        case .voiceMessages: return "paperplane.fill"
         case .transcribeAudio: return "waveform.path"
         case .history: return "doc.text.fill"
         case .models: return "cpu"

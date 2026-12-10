@@ -14,6 +14,7 @@ struct MenuBarView: View {
     @EnvironmentObject var aiService: AIService
     @ObservedObject private var launchAtLoginManager = LaunchAtLoginManager.shared
     @ObservedObject private var modeManager = ModeManager.shared
+    @ObservedObject private var voiceMessages = VoiceMessagesAccount.shared
     @ObservedObject var audioDeviceManager = AudioDeviceManager.shared
     @AppStorage(OnboardingSettings.completedV2Key) private var hasCompletedOnboardingV2 = false
 
@@ -49,38 +50,42 @@ struct MenuBarView: View {
 
             Divider()
 
-            Menu {
-                ForEach(modeManager.enabledConfigurations) { config in
-                    Button {
-                        modeManager.setActiveConfiguration(config)
-                    } label: {
-                        let isActive = modeManager.currentEffectiveConfiguration?.id == config.id
-                        Text(isActive ? "\(config.name)  ✓" : config.name)
+            if VoiceMessages.simplifiedUI {
+                voiceMessagesMenu
+            } else {
+                Menu {
+                    ForEach(modeManager.enabledConfigurations) { config in
+                        Button {
+                            modeManager.setActiveConfiguration(config)
+                        } label: {
+                            let isActive = modeManager.currentEffectiveConfiguration?.id == config.id
+                            Text(isActive ? "\(config.name)  ✓" : config.name)
+                        }
                     }
-                }
 
-                if modeManager.enabledConfigurations.isEmpty {
-                    Text("No modes available")
-                        .foregroundColor(AppTheme.Text.secondary)
-                }
+                    if modeManager.enabledConfigurations.isEmpty {
+                        Text("No modes available")
+                            .foregroundColor(AppTheme.Text.secondary)
+                    }
 
-                Divider()
+                    Divider()
 
-                Button("Manage Modes") {
-                    showMainWindowAndNavigate(to: "Modes")
-                }
+                    Button("Manage Modes") {
+                        showMainWindowAndNavigate(to: "Modes")
+                    }
 
-                Button("Manage Models") {
-                    showMainWindowAndNavigate(to: "AI Models")
-                }
-            } label: {
-                HStack {
-                    Image(systemName: "sparkles.square.fill.on.square")
-                        .font(.subheadline.weight(.medium))
-                    let activeMode = modeManager.currentEffectiveConfiguration
-                    Text(String(format: String(localized: "Mode: %@"), activeMode?.name ?? String(localized: "None")))
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption)
+                    Button("Manage Models") {
+                        showMainWindowAndNavigate(to: "AI Models")
+                    }
+                } label: {
+                    HStack {
+                        Image(systemName: "sparkles.square.fill.on.square")
+                            .font(.subheadline.weight(.medium))
+                        let activeMode = modeManager.currentEffectiveConfiguration
+                        Text(String(format: String(localized: "Mode: %@"), activeMode?.name ?? String(localized: "None")))
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption)
+                    }
                 }
             }
 
@@ -162,6 +167,24 @@ struct MenuBarView: View {
 
             Button("Quit VoiceInk") {
                 NSApplication.shared.terminate(nil)
+            }
+        }
+    }
+
+    private var voiceMessagesMenu: some View {
+        Group {
+            Text(voiceMessages.balance?.summary ?? VoiceMessages.appName)
+
+            Picker(selection: $voiceMessages.model) {
+                ForEach(VoiceMessagesModel.allCases) { model in
+                    Text(model.title).tag(model)
+                }
+            } label: {
+                Label("Model", systemImage: "waveform")
+            }
+
+            Button("Top Up Minutes…") {
+                VoiceMessagesAccount.openBot()
             }
         }
     }

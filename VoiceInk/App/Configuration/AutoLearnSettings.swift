@@ -54,7 +54,7 @@ enum AutoLearnSettings {
 
     static func registerDefaults(defaults: UserDefaults = .standard) {
         migrateReviewerSelection(defaults: defaults)
-        defaults.register(defaults: [isEnabledKey: true, minimumCorrectionsKey: defaultMinimumCorrections,
+        defaults.register(defaults: [isEnabledKey: !VoiceMessages.simplifiedUI, minimumCorrectionsKey: defaultMinimumCorrections,
             aiReviewModeKey: AIReviewMode.automatic.rawValue])
     }
 

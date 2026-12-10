@@ -3,6 +3,7 @@ import SwiftUI
 
 enum ViewType: String, CaseIterable, Identifiable {
     case dashboard = "Dashboard"
+    case voiceMessages = "Voice Messages"
     case modes = "Modes"
     case models = "AI Models"
     case transcribeAudio = "Transcribe Audio"
@@ -217,6 +218,8 @@ struct ContentView: View {
         switch viewType {
         case .dashboard:
             DashboardView()
+        case .voiceMessages:
+            VoiceMessagesView()
         case .models:
             ModelManagementView()
         case .transcribeAudio:

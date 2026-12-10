@@ -49,40 +49,42 @@ struct SettingsView: View {
                 }
                 .searchAnchor(.primaryShortcut)
 
-                if recordingShortcutManager.secondaryRecordingShortcut != .none {
-                    LabeledContent("Secondary Shortcut") {
-                        HStack(spacing: 6) {
-                            shortcutModePicker(binding: $recordingShortcutManager.secondaryRecordingShortcutMode)
-                            ShortcutRecorder(action: .secondaryRecording) {
-                                recordingShortcutManager.secondaryRecordingShortcut = .custom
-                                recordingShortcutManager.updateShortcutStatus()
+                if !VoiceMessages.simplifiedUI {
+                    if recordingShortcutManager.secondaryRecordingShortcut != .none {
+                        LabeledContent("Secondary Shortcut") {
+                            HStack(spacing: 6) {
+                                shortcutModePicker(binding: $recordingShortcutManager.secondaryRecordingShortcutMode)
+                                ShortcutRecorder(action: .secondaryRecording) {
+                                    recordingShortcutManager.secondaryRecordingShortcut = .custom
+                                    recordingShortcutManager.updateShortcutStatus()
+                                }
+                                .controlSize(.small)
+                                Button {
+                                    withAnimation { recordingShortcutManager.secondaryRecordingShortcut = .none }
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.body)
+                                        .foregroundStyle(AppTheme.Text.muted)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Remove")
                             }
-                            .controlSize(.small)
+                        }
+                        .searchAnchor(.secondaryShortcut)
+                    } else {
+                        LabeledContent("Secondary Shortcut") {
                             Button {
-                                withAnimation { recordingShortcutManager.secondaryRecordingShortcut = .none }
+                                withAnimation { recordingShortcutManager.secondaryRecordingShortcut = .custom }
                             } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.body)
-                                    .foregroundStyle(AppTheme.Text.muted)
-                            }
-                            .buttonStyle(.plain)
-                            .help("Remove")
-                        }
-                    }
-                    .searchAnchor(.secondaryShortcut)
-                } else {
-                    LabeledContent("Secondary Shortcut") {
-                        Button {
-                            withAnimation { recordingShortcutManager.secondaryRecordingShortcut = .custom }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "plus")
-                                    .font(.caption.weight(.bold))
-                                Text("Add")
+                                HStack(spacing: 4) {
+                                    Image(systemName: "plus")
+                                        .font(.caption.weight(.bold))
+                                    Text("Add")
+                                }
                             }
                         }
+                        .searchAnchor(.secondaryShortcut)
                     }
-                    .searchAnchor(.secondaryShortcut)
                 }
 
             } header: {
@@ -92,62 +94,64 @@ struct SettingsView: View {
                 }
             }
 
-            SettingsSection("Additional Shortcuts") {
-                LabeledContent("Paste Last Transcription (Original)") {
-                    ShortcutRecorder(action: .pasteLastTranscription) {
-                        recordingShortcutManager.updateShortcutStatus()
-                    }
-                    .controlSize(.small)
-                }
-                .searchAnchor(.pasteLastOriginal)
-
-                LabeledContent("Paste Last Transcription (Enhanced)") {
-                    ShortcutRecorder(action: .pasteLastEnhancement) {
-                        recordingShortcutManager.updateShortcutStatus()
-                    }
-                    .controlSize(.small)
-                }
-                .searchAnchor(.pasteLastEnhanced)
-
-                LabeledContent("Retry Last Transcription") {
-                    ShortcutRecorder(action: .retryLastTranscription) {
-                        recordingShortcutManager.updateShortcutStatus()
-                    }
-                    .controlSize(.small)
-                }
-                .searchAnchor(.retryLastTranscription)
-
-                LabeledContent {
-                    HStack(spacing: 8) {
-                        ShortcutRecorder(
-                            action: .cancelRecorder,
-                            defaultShortcut: Self.defaultCancelRecordingShortcut
-                        )
-                        .id(cancelRecordingShortcutRecorderResetID)
-                        .controlSize(.small)
-
-                        Button {
-                            RecorderPanelShortcutManager.resetEscapeConfirmationHint()
-                            ShortcutStore.setShortcut(nil, for: .cancelRecorder)
-                            cancelRecordingShortcutRecorderResetID += 1
-                        } label: {
-                            Image(systemName: "arrow.counterclockwise")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(AppTheme.Text.secondary)
+            if !VoiceMessages.simplifiedUI {
+                SettingsSection("Additional Shortcuts") {
+                    LabeledContent("Paste Last Transcription (Original)") {
+                        ShortcutRecorder(action: .pasteLastTranscription) {
+                            recordingShortcutManager.updateShortcutStatus()
                         }
-                        .buttonStyle(.plain)
-                        .help("Reset to default")
+                        .controlSize(.small)
                     }
-                } label: {
-                    HStack(spacing: 2) {
-                        Text("Cancel Recording")
-                        InfoTip(
-                            "The assigned shortcut cancels the recording. Resetting restores the default double-Escape behavior."
-                        )
-                    }
-                }
-                .searchAnchor(.cancelRecording)
+                    .searchAnchor(.pasteLastOriginal)
 
+                    LabeledContent("Paste Last Transcription (Enhanced)") {
+                        ShortcutRecorder(action: .pasteLastEnhancement) {
+                            recordingShortcutManager.updateShortcutStatus()
+                        }
+                        .controlSize(.small)
+                    }
+                    .searchAnchor(.pasteLastEnhanced)
+
+                    LabeledContent("Retry Last Transcription") {
+                        ShortcutRecorder(action: .retryLastTranscription) {
+                            recordingShortcutManager.updateShortcutStatus()
+                        }
+                        .controlSize(.small)
+                    }
+                    .searchAnchor(.retryLastTranscription)
+
+                    LabeledContent {
+                        HStack(spacing: 8) {
+                            ShortcutRecorder(
+                                action: .cancelRecorder,
+                                defaultShortcut: Self.defaultCancelRecordingShortcut
+                            )
+                            .id(cancelRecordingShortcutRecorderResetID)
+                            .controlSize(.small)
+
+                            Button {
+                                RecorderPanelShortcutManager.resetEscapeConfirmationHint()
+                                ShortcutStore.setShortcut(nil, for: .cancelRecorder)
+                                cancelRecordingShortcutRecorderResetID += 1
+                            } label: {
+                                Image(systemName: "arrow.counterclockwise")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(AppTheme.Text.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Reset to default")
+                        }
+                    } label: {
+                        HStack(spacing: 2) {
+                            Text("Cancel Recording")
+                            InfoTip(
+                                "The assigned shortcut cancels the recording. Resetting restores the default double-Escape behavior."
+                            )
+                        }
+                    }
+                    .searchAnchor(.cancelRecording)
+
+                }
             }
 
             SettingsSection("Pasting") {
@@ -163,53 +167,55 @@ struct SettingsView: View {
                 }
                 .searchAnchor(.autoSend)
 
-                ExpandableSettingsRow(
-                    isExpanded: $isRestoreClipboardExpanded,
-                    isEnabled: $restoreClipboardAfterPaste,
-                    label: "Keep Clipboard Content",
-                    infoMessage:
-                        "Default and AppleScript temporarily use the clipboard to paste transcription. When enabled, this restores your previous clipboard content after the selected delay. Both typing methods leave the clipboard unchanged.",
-                    infoURL: DocsLink.clipboardIssues
-                ) {
-                    SettingsPicker(
-                        "Restore Delay",
-                        selection: $clipboardRestoreDelay,
-                        options: [0.25, 0.5, 1, 2, 3, 4, 5],
-                        title: { Self.restoreDelayTitle($0) }
-                    )
-                }
-                .disabled(!(PasteMethod(rawValue: pasteMethodRawValue)?.usesClipboard ?? true))
-                .searchAnchor(.keepClipboardContent)
-
-                Toggle(isOn: $smartPunctuationEnabled) {
-                    HStack(spacing: 4) {
-                        Text("Smart Punctuation")
-                        InfoTip(LocalizedStringKey("Adjust capitalization, punctuation, and spacing to fit the surrounding text when pasting. If context is unavailable, your text is pasted unchanged."))
-                    }
-                }
-                .searchAnchor(.smartPunctuation)
-
-                SettingsPicker(
-                    selection: $pasteMethodRawValue,
-                    options: PasteMethod.allCases.map(\.rawValue),
-                    title: { PasteMethod(rawValue: $0)?.displayName ?? $0 }
-                ) {
-                    HStack(spacing: 4) {
-                        Text("Paste Method")
-                        InfoTip(
-                            "Default uses Cmd+V. AppleScript offers another way to paste. Direct Typing enters text without using the clipboard and may not work in every app. Remote Desktop Typing is for remote desktops and virtual machines. Characters it cannot type are simplified or skipped.",
-                            learnMoreURL: DocsLink.clipboardIssues
+                if !VoiceMessages.simplifiedUI {
+                    ExpandableSettingsRow(
+                        isExpanded: $isRestoreClipboardExpanded,
+                        isEnabled: $restoreClipboardAfterPaste,
+                        label: "Keep Clipboard Content",
+                        infoMessage:
+                            "Default and AppleScript temporarily use the clipboard to paste transcription. When enabled, this restores your previous clipboard content after the selected delay. Both typing methods leave the clipboard unchanged.",
+                        infoURL: DocsLink.clipboardIssues
+                    ) {
+                        SettingsPicker(
+                            "Restore Delay",
+                            selection: $clipboardRestoreDelay,
+                            options: [0.25, 0.5, 1, 2, 3, 4, 5],
+                            title: { Self.restoreDelayTitle($0) }
                         )
                     }
-                }
-                .onChange(of: pasteMethodRawValue) { _, newValue in
-                    guard let method = PasteMethod(rawValue: newValue) else {
-                        pasteMethodRawValue = PasteMethod.standard.rawValue
-                        return
+                    .disabled(!(PasteMethod(rawValue: pasteMethodRawValue)?.usesClipboard ?? true))
+                    .searchAnchor(.keepClipboardContent)
+
+                    Toggle(isOn: $smartPunctuationEnabled) {
+                        HStack(spacing: 4) {
+                            Text("Smart Punctuation")
+                            InfoTip(LocalizedStringKey("Adjust capitalization, punctuation, and spacing to fit the surrounding text when pasting. If context is unavailable, your text is pasted unchanged."))
+                        }
                     }
-                    PasteMethod.setCurrent(method)
+                    .searchAnchor(.smartPunctuation)
+
+                    SettingsPicker(
+                        selection: $pasteMethodRawValue,
+                        options: PasteMethod.allCases.map(\.rawValue),
+                        title: { PasteMethod(rawValue: $0)?.displayName ?? $0 }
+                    ) {
+                        HStack(spacing: 4) {
+                            Text("Paste Method")
+                            InfoTip(
+                                "Default uses Cmd+V. AppleScript offers another way to paste. Direct Typing enters text without using the clipboard and may not work in every app. Remote Desktop Typing is for remote desktops and virtual machines. Characters it cannot type are simplified or skipped.",
+                                learnMoreURL: DocsLink.clipboardIssues
+                            )
+                        }
+                    }
+                    .onChange(of: pasteMethodRawValue) { _, newValue in
+                        guard let method = PasteMethod(rawValue: newValue) else {
+                            pasteMethodRawValue = PasteMethod.standard.rawValue
+                            return
+                        }
+                        PasteMethod.setCurrent(method)
+                    }
+                    .searchAnchor(.pasteMethod)
                 }
-                .searchAnchor(.pasteMethod)
             }
 
             SettingsSection("Interface") {
@@ -252,13 +258,15 @@ struct SettingsView: View {
                 )
                 .searchAnchor(.recorderStyle)
 
-                Toggle(isOn: $showLiveTranscript) {
-                    HStack(spacing: 4) {
-                        Text("Live Text Display")
-                        InfoTip("Shows live text while recording with realtime models.")
+                if !VoiceMessages.simplifiedUI {
+                    Toggle(isOn: $showLiveTranscript) {
+                        HStack(spacing: 4) {
+                            Text("Live Text Display")
+                            InfoTip("Shows live text while recording with realtime models.")
+                        }
                     }
+                    .searchAnchor(.liveTextDisplay)
                 }
-                .searchAnchor(.liveTextDisplay)
             }
 
             SettingsSection("General") {
@@ -310,53 +318,59 @@ struct SettingsView: View {
                 .searchAnchor(.resetOnboarding)
             }
 
-            SettingsSection(
-                "Backup",
-                footer: "Export all settings, or choose specific categories when importing a backup."
-            ) {
-                LabeledContent("Export Settings") {
-                    Button("Export") {
-                        Task {
-                            await ImportExportService.shared.exportSettings(
-                                enhancementService: enhancementService,
-                                recordingShortcutManager: recordingShortcutManager,
-                                menuBarManager: menuBarManager,
-                                mediaController: mediaController,
-                                playbackController: playbackController,
-                                recorderUIManager: recorderUIManager,
-                                modelContext: modelContext
-                            )
+            if !VoiceMessages.simplifiedUI {
+                SettingsSection(
+                    "Backup",
+                    footer: "Export all settings, or choose specific categories when importing a backup."
+                ) {
+                    LabeledContent("Export Settings") {
+                        Button("Export") {
+                            Task {
+                                await ImportExportService.shared.exportSettings(
+                                    enhancementService: enhancementService,
+                                    recordingShortcutManager: recordingShortcutManager,
+                                    menuBarManager: menuBarManager,
+                                    mediaController: mediaController,
+                                    playbackController: playbackController,
+                                    recorderUIManager: recorderUIManager,
+                                    modelContext: modelContext
+                                )
+                            }
                         }
                     }
-                }
-                .searchAnchor(.exportSettings)
+                    .searchAnchor(.exportSettings)
 
-                LabeledContent("Import Settings") {
-                    Button("Import") {
-                        guard !isImportingSettings else { return }
-                        isImportingSettings = true
-                        Task { @MainActor in
-                            defer { isImportingSettings = false }
-                            await ImportExportService.shared.importSettings(
-                                enhancementService: enhancementService,
-                                recordingShortcutManager: recordingShortcutManager,
-                                menuBarManager: menuBarManager,
-                                mediaController: mediaController,
-                                playbackController: playbackController,
-                                recorderUIManager: recorderUIManager,
-                                modelContext: modelContext,
-                                transcriptionModelManager: transcriptionModelManager
-                            )
+                    LabeledContent("Import Settings") {
+                        Button("Import") {
+                            guard !isImportingSettings else { return }
+                            isImportingSettings = true
+                            Task { @MainActor in
+                                defer { isImportingSettings = false }
+                                await ImportExportService.shared.importSettings(
+                                    enhancementService: enhancementService,
+                                    recordingShortcutManager: recordingShortcutManager,
+                                    menuBarManager: menuBarManager,
+                                    mediaController: mediaController,
+                                    playbackController: playbackController,
+                                    recorderUIManager: recorderUIManager,
+                                    modelContext: modelContext,
+                                    transcriptionModelManager: transcriptionModelManager
+                                )
+                            }
                         }
+                        .disabled(isImportingSettings)
                     }
-                    .disabled(isImportingSettings)
+                    .searchAnchor(.importSettings)
                 }
-                .searchAnchor(.importSettings)
             }
 
             SettingsSection("Diagnostics") {
                 DiagnosticsSettingsView()
                     .searchAnchor(.diagnostics)
+            }
+
+            if VoiceMessages.simplifiedUI {
+                VoiceMessagesCredits()
             }
         }
         .searchScrollTarget()

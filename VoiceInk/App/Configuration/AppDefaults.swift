@@ -54,11 +54,11 @@ enum AppDefaults {
             // Recording & Transcription
             "IsTextFormattingEnabled": true,
             "IsVADEnabled": true,
-            "SelectedLanguage": "en",
+            "SelectedLanguage": "auto",
             "AppendTrailingSpace": true,
             "RecorderType": "mini",
-            RecorderDisplaySettingsKeys.showLiveTranscript: true,
-            CloudTranscriptionSettings.timeoutKey: CloudTranscriptionSettings.defaultTimeout,
+            RecorderDisplaySettingsKeys.showLiveTranscript: !VoiceMessages.simplifiedUI,
+            CloudTranscriptionSettings.timeoutKey: VoiceMessages.transcriptionTimeout,
 
             // Cleanup
             CleanupSettingsKeys.isTranscriptionCleanupEnabled: false,

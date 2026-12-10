@@ -158,6 +158,10 @@ struct DashboardContent: View {
                 DashboardTrialStrip(licenseState: licenseState, onEnterKey: onAddLicenseKey)
             }
 
+            if VoiceMessages.simplifiedUI {
+                VoiceMessagesDashboardCard()
+            }
+
             greetingHeader(subtitle: headerSubtitle(home: home, details: details))
 
             if hasAutoLearnFailure, isAutoLearnEnabled {
@@ -535,7 +539,7 @@ struct DashboardContent: View {
 
     private var footerActionsView: some View {
         HStack(alignment: .center, spacing: 12) {
-            if starPrompt.showsFooterStarButton {
+            if !VoiceMessages.simplifiedUI, starPrompt.showsFooterStarButton {
                 Button(action: { starPrompt.star() }) {
                     footerStarButtonLabel
                 }

@@ -80,6 +80,8 @@ class CloudTranscriptionService: TranscriptionService {
             throw CancellationError()
         } catch let error as CloudTranscriptionError {
             throw error
+        } catch let error as VoiceMessagesAPIError {
+            throw error
         } catch let error as LLMKitError {
             try Task.checkCancellation()
             throw mapLLMKitError(error)

@@ -47,6 +47,7 @@ struct VoiceInkApp: App {
         URLCache.shared = URLCache(memoryCapacity: 0, diskCapacity: 0)
 
         AppDefaults.registerDefaults()
+        VoiceMessagesAccount.shared.bootstrap()
         StreamingKeysMigration.migrateSonioxV6()
         AppLanguagePreference.applyStored()
         AppAppearancePreference.applyStored()
@@ -295,7 +296,7 @@ struct VoiceInkApp: App {
     }
 
     var body: some Scene {
-        Window("VoiceInk", id: AppWindowID.main) {
+        Window(VoiceMessages.appName, id: AppWindowID.main) {
             Group {
                 if hasCompletedOnboardingV2 {
                     ContentView()
@@ -317,7 +318,9 @@ struct VoiceInkApp: App {
                             }
                             showLaunchRemindersIfNeeded()
 
-                            GitHubStarPromptCoordinator.shared.scheduleIfNeeded(modelContainer: container)
+                            if !VoiceMessages.simplifiedUI {
+                                GitHubStarPromptCoordinator.shared.scheduleIfNeeded(modelContainer: container)
+                            }
 
                             // Run due audio-only cleanup and schedule future checks when transcript cleanup is not managing retention.
                             if !UserDefaults.standard.bool(forKey: CleanupSettingsKeys.isTranscriptionCleanupEnabled)
@@ -354,6 +357,20 @@ struct VoiceInkApp: App {
                             // Stop the automatic audio cleanup process
                             audioCleanupManager.stopAutomaticCleanup()
                         }
+                } else if VoiceMessages.simplifiedUI {
+                    VoiceMessagesOnboardingView(hasCompletedOnboardingV2: $hasCompletedOnboardingV2)
+                        .environmentObject(recordingShortcutManager)
+                        .frame(
+                            minWidth: AppWindowLayout.minimumWidth,
+                            maxWidth: .infinity,
+                            minHeight: AppWindowLayout.minimumHeight,
+                            maxHeight: .infinity
+                        )
+                        .background(AppWindowBackground())
+                        .background(
+                            WindowAccessor { window in
+                                WindowManager.shared.configureWindow(window)
+                            })
                 } else {
                     OnboardingView(hasCompletedOnboardingV2: $hasCompletedOnboardingV2)
                         .environmentObject(fluidAudioModelManager)

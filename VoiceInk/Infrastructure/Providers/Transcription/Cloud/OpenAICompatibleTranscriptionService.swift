@@ -30,7 +30,14 @@ class OpenAICompatibleTranscriptionService {
             throw CloudTranscriptionError.networkError(URLError(.badServerResponse))
         }
 
+        if VoiceMessages.isAPI(url) {
+            Task { @MainActor in await VoiceMessagesAccount.shared.refresh() }
+        }
+
         if !(200...299).contains(httpResponse.statusCode) {
+            if let error = VoiceMessagesAPIError(statusCode: httpResponse.statusCode, endpoint: url) {
+                throw error
+            }
             let errorMessage = String(data: data, encoding: .utf8) ?? "No error message"
             throw CloudTranscriptionError.apiRequestFailed(statusCode: httpResponse.statusCode, message: errorMessage)
         }
