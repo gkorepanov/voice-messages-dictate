@@ -14,12 +14,15 @@ struct DashboardHomeGrid: View {
         let column: CGFloat
         let double: CGFloat
         let third: CGFloat
+        /// Streak and Today; with one mode there is no Modes tile, so they split the row.
+        let top: CGFloat
 
         init(width: CGFloat) {
             let gap = DashboardHomeGrid.gap
             column = max((width - gap * 3) / 4, 0)
             double = column * 2 + gap
             third = max((width - gap * 2) / 3, 0)
+            top = VoiceMessages.simplifiedUI ? double : column
         }
     }
 
@@ -30,11 +33,13 @@ struct DashboardHomeGrid: View {
         VStack(spacing: Self.gap) {
             Self.row(minHeight: Self.topRowHeight) {
                 DashboardStreakTile(days: model.streakDays, week: model.streakWeek)
-                    .frame(width: metrics.column)
+                    .frame(width: metrics.top)
                 DashboardTodayTile(words: model.todayWords, typicalDay: details.typicalDay)
-                    .frame(width: metrics.column)
-                DashboardModesTile(modes: details.modes)
-                    .frame(width: metrics.double)
+                    .frame(width: metrics.top)
+                if !VoiceMessages.simplifiedUI {
+                    DashboardModesTile(modes: details.modes)
+                        .frame(width: metrics.double)
+                }
             }
 
             Self.row(minHeight: Self.bottomRowHeight) {

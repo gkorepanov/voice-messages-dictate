@@ -13,13 +13,14 @@ final class SystemInfoService {
             for: ModeManager.shared.currentEffectiveConfiguration
         )
         let info = """
-            === VOICEINK SYSTEM INFORMATION ===
+            === \(VoiceMessages.appName.uppercased()) SYSTEM INFORMATION ===
             Generated: \(Self.englishTimestamp())
 
             APP INFORMATION:
             App Version: \(getAppVersion())
             Build Version: \(getBuildVersion())
-            License Status: \(getLicenseStatus())
+            API Server: \(VoiceMessagesAPI.servers[0].absoluteString)
+            Key Status: \(VoiceMessagesAccount.shared.keyStatus)
 
             OPERATING SYSTEM:
             macOS Version: \(ProcessInfo.processInfo.operatingSystemVersionString)
@@ -252,10 +253,6 @@ final class SystemInfoService {
         @unknown default:
             return "Unknown"
         }
-    }
-
-    private func getLicenseStatus() -> String {
-        LicenseViewModel.shared.diagnosticLicenseStatus
     }
 
     private static func englishTimestamp() -> String {

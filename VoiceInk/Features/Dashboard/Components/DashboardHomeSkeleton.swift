@@ -14,9 +14,11 @@ struct DashboardHomeSkeleton: View {
 
         VStack(spacing: DashboardHomeGrid.gap) {
             DashboardHomeGrid.row(minHeight: DashboardHomeGrid.topRowHeight) {
-                streakTile.frame(width: metrics.column)
-                todayTile.frame(width: metrics.column)
-                modesTile.frame(width: metrics.double)
+                streakTile.frame(width: metrics.top)
+                todayTile.frame(width: metrics.top)
+                if !VoiceMessages.simplifiedUI {
+                    modesTile.frame(width: metrics.double)
+                }
             }
 
             DashboardHomeGrid.row(minHeight: DashboardHomeGrid.bottomRowHeight) {

@@ -54,10 +54,12 @@ struct DashboardInsightsView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
                 row(minHeight: 184) {
-                    DashboardModesTile(modes: model.modes)
-                        .frame(width: double)
+                    if !VoiceMessages.simplifiedUI {
+                        DashboardModesTile(modes: model.modes)
+                            .frame(width: double)
+                    }
                     DashboardAppsTile(apps: model.apps, trackedWords: model.trackedWords)
-                        .frame(width: double)
+                        .frame(width: VoiceMessages.simplifiedUI ? width : double)
                 }
 
                 row(minHeight: 196) {
