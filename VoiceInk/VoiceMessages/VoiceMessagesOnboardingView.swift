@@ -64,8 +64,7 @@ struct VoiceMessagesOnboardingView: View {
             } label: {
                 Label("Get Key in Telegram", systemImage: "paperplane.fill")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(VoiceMessagesButtonStyle())
             VoiceMessagesKeyField()
             footer(canContinue: account.keyStatus == .valid || account.keyStatus == .unreachable) { step = 1 }
         }
@@ -122,14 +121,13 @@ struct VoiceMessagesOnboardingView: View {
                 .background(AppTheme.Surface.textBackground, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(AppTheme.Border.control))
             HStack {
-                Button("Back") { step = 1 }
+                Button("Back") { step = 1 }.glassSecondaryButton(.large)
                 Spacer()
                 Button("Start Dictating") {
                     step = 0
                     hasCompletedOnboardingV2 = true
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(VoiceMessagesButtonStyle())
             }
         }
     }
@@ -157,15 +155,14 @@ struct VoiceMessagesOnboardingView: View {
     private func footer(canContinue: Bool, allowsSkip: Bool = false, next: @escaping () -> Void) -> some View {
         HStack {
             if step > 0 {
-                Button("Back") { step -= 1 }
+                Button("Back") { step -= 1 }.glassSecondaryButton(.large)
             }
             Spacer()
             if allowsSkip && !canContinue {
-                Button("Later", action: next)
+                Button("Later", action: next).glassSecondaryButton(.large)
             }
             Button("Continue", action: next)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(VoiceMessagesButtonStyle())
                 .disabled(!canContinue)
         }
         .padding(.top, 4)

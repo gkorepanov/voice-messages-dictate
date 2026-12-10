@@ -211,10 +211,10 @@ struct VoiceMessagesDashboardCard: View {
             Spacer(minLength: 8)
             if account.apiKey.isEmpty || account.keyStatus == .invalid {
                 Button("Add Key") { navigation.navigate(to: .voiceMessages) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(VoiceMessagesButtonStyle(large: false))
             } else {
                 Button("Top Up") { VoiceMessagesAccount.openBot() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(VoiceMessagesButtonStyle(large: false))
             }
         }
         .padding(16)
@@ -237,5 +237,25 @@ struct VoiceMessagesSidebarHeader: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The blue Voice Messages button. Drawn by hand: on macOS 26 the system prominent styles fade
+/// to white on white whenever the window is inactive, e.g. while Telegram is in front.
+struct VoiceMessagesButtonStyle: ButtonStyle {
+    var large = true
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font((large ? Font.body : .callout).weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, large ? 18 : 12)
+            .frame(height: large ? 34 : 26)
+            .background(Capsule().fill(AppTheme.Dashboard.blue))
+            .contentShape(Capsule())
+            .opacity(isEnabled ? 1 : 0.4)
+            .brightness(configuration.isPressed ? -0.08 : 0)
     }
 }
