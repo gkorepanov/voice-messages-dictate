@@ -42,8 +42,8 @@ enum AppTheme {
     }
 
     enum Backdrop {
-        static let tint = Surface.window.opacity(0.5)
-        static let darkTint = Color(nsColor: NSColor(white: 0.08, alpha: 0.58))
+        static let tint = Color(red: 0xD6 / 255, green: 0xEE / 255, blue: 0xFC / 255).opacity(0.6)
+        static let darkTint = Color(nsColor: NSColor(srgbRed: 0.03, green: 0.08, blue: 0.15, alpha: 0.62))
         // Dark-mode shade over the sidebar and side panel.
         static let chrome = AppTheme.adaptive(light: .clear, dark: NSColor(white: 0, alpha: 0.2))
     }
@@ -126,15 +126,15 @@ enum AppTheme {
     }
 
     enum Dashboard {
-        static let blue = dynamic(light: 0x3043FF, dark: 0x4252FF)
-        static let blueSoft = dynamic(light: 0x6A78FF, dark: 0x7280FF)
-        static let blueDeep = dynamic(light: 0x2536E8, dark: 0x2635D6)
-        static let violet = rgb(0x7B4DFF)
-        static let highlight = rgb(0xB3B9FF)
-        static let highlightDeep = rgb(0x9AA2FF)
-        static let highlightEdge = rgb(0x6E78F0)
+        static let blue = dynamic(light: 0x2B9AE8, dark: 0x3AA6F0)
+        static let blueSoft = dynamic(light: 0x6BCBFA, dark: 0x74D2FC)
+        static let blueDeep = dynamic(light: 0x1A7FCC, dark: 0x1B78C2)
+        static let violet = rgb(0x1F5FA8)
+        static let highlight = rgb(0xBDE6FB)
+        static let highlightDeep = rgb(0x9AD6F7)
+        static let highlightEdge = rgb(0x5DB8EC)
         static let flame = [Color.yellow, Status.warningStrong, Status.error]
-        static let ink = rgb(0x0F1024)
+        static let ink = rgb(0x0D2B4E)
         /// Extra hues for charts with many series, such as one per AI model.
         static let sky = dynamic(light: 0x1FA8E0, dark: 0x4CC9F0)
         static let mint = dynamic(light: 0x22B07D, dark: 0x3DD6A5)
@@ -144,13 +144,13 @@ enum AppTheme {
         static let slate = dynamic(light: 0x8B8FA8, dark: 0x6E7290)
         /// Opaque so stacked sheets hide the ones beneath.
         static let paper = dynamic(light: 0xFFFFFF, dark: NSColor(white: 0.30, alpha: 1))
-        static let paperLine = dynamic(light: 0xECEEFF, dark: NSColor(white: 0.44, alpha: 1))
+        static let paperLine = dynamic(light: 0xE3F2FC, dark: NSColor(white: 0.44, alpha: 1))
         /// Ghost bars, ring grooves and empty days.
-        static let groove = dynamic(light: 0xECEEFF, dark: NSColor(white: 1, alpha: 0.10))
-        static let accentText = dynamic(light: 0x3043FF, dark: 0x9AA4FF)
-        static let timeTokenFill = dynamic(light: 0x0F1024, dark: 0xFFFFFF)
-        static let timeTokenText = dynamic(light: 0xFFFFFF, dark: 0x0F1024)
-        static let timeTokenIcon = dynamic(light: 0xB3B9FF, dark: 0x3043FF)
+        static let groove = dynamic(light: 0xE3F2FC, dark: NSColor(white: 1, alpha: 0.10))
+        static let accentText = dynamic(light: 0x1A7FCC, dark: 0x8CCFF7)
+        static let timeTokenFill = dynamic(light: 0x0D2B4E, dark: 0xFFFFFF)
+        static let timeTokenText = dynamic(light: 0xFFFFFF, dark: 0x0D2B4E)
+        static let timeTokenIcon = dynamic(light: 0xBDE6FB, dark: 0x2B9AE8)
 
         private static func rgb(_ hex: Int) -> Color {
             Color(nsColor: nsColor(hex))

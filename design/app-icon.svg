@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#74D2FC"/>
+      <stop offset="1" stop-color="#2690E3"/>
+    </linearGradient>
+    <linearGradient id="heart" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF7A7A"/>
+      <stop offset="1" stop-color="#E3262E"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#0D2B4E" flood-opacity="0.28"/>
+    </filter>
+    <filter id="iconShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)" filter="url(#iconShadow)"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="432" y="268" width="160" height="300" rx="80"/>
+    <path d="M 362 488 A 150 150 0 0 0 662 488"/>
+    <path d="M 512 638 L 512 742"/>
+  </g>
+  <g transform="translate(690 318) rotate(14) scale(1.55)" filter="url(#shadow)">
+    <path d="M 0 -28 C -22 -72, -98 -68, -96 -8 C -94 40, -40 74, 0 104 C 40 74, 94 40, 96 -8 C 98 -68, 22 -72, 0 -28 Z" fill="url(#heart)" stroke="#FFFFFF" stroke-width="9" stroke-linejoin="round"/>
+    <ellipse cx="-46" cy="-24" rx="20" ry="13" transform="rotate(-35 -46 -24)" fill="#FFFFFF" opacity="0.55"/>
+  </g>
+</svg>
