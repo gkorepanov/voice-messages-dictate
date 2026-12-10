@@ -16,7 +16,8 @@ struct DashboardContent: View {
     private static let statsRefreshDebounceNanoseconds: UInt64 = 750_000_000
     private static let largeStatsRefreshDebounceNanoseconds: UInt64 = 2_500_000_000
     /// Insights stays locked until this much has been recorded.
-    private static let insightsUnlockDuration: TimeInterval = 30 * 60
+    /// Voice Messages Dictate shows stats from the first dictation (VoiceInk waits for 30 minutes).
+    private static let insightsUnlockDuration: TimeInterval = 0
     let modelContext: ModelContext
     let licenseState: LicenseViewModel.LicenseState
     let onAddLicenseKey: () -> Void
