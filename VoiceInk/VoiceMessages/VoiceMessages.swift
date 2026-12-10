@@ -15,10 +15,11 @@ enum VoiceMessages {
     static let upstreamURL = URL(string: "https://github.com/Beingpax/VoiceInk")!
     static let upstreamVersion = "2.30"
 
-    /// For testing against another server:
-    /// `defaults write ai.avatarify.VoiceMessagesDictate VoiceMessagesAPIBaseURL http://127.0.0.1:8787`
+    /// GeoDNS: Russia goes to Yandex Cloud, everyone else to AWS Frankfurt. To pin a region
+    /// (https://ru-api… or https://gl-api…) or test another server:
+    /// `defaults write ai.avatarify.VoiceMessagesDictate VoiceMessagesAPIBaseURL https://gl-api.voicebot.avatarify.ai`
     static var apiBaseURL: URL {
-        URL(string: UserDefaults.standard.string(forKey: "VoiceMessagesAPIBaseURL") ?? "https://voicebot.avatarify.ai")!
+        URL(string: UserDefaults.standard.string(forKey: "VoiceMessagesAPIBaseURL") ?? "https://api.voicebot.avatarify.ai")!
     }
 
     static var transcriptionsURL: URL { apiBaseURL.appendingPathComponent("v1/audio/transcriptions") }

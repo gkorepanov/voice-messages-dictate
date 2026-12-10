@@ -46,10 +46,10 @@ Requires Xcode 26 on an Apple Silicon Mac.
 ./scripts/vm-release.sh 1.1 # signed release + appcast entry (see the script header)
 ```
 
-`VoiceMessagesAPIBaseURL` in user defaults overrides the API server, e.g. for testing:
+The app talks to `https://api.voicebot.avatarify.ai` (GeoDNS picks the Russian or the global server). `VoiceMessagesAPIBaseURL` in user defaults pins a region or another server:
 
 ```sh
-defaults write ai.avatarify.VoiceMessagesDictate VoiceMessagesAPIBaseURL https://staging.example.com
+defaults write ai.avatarify.VoiceMessagesDictate VoiceMessagesAPIBaseURL https://gl-api.voicebot.avatarify.ai  # or ru-api
 ```
 
 See [BUILDING.md](BUILDING.md) for VoiceInk's general build notes.
