@@ -473,45 +473,61 @@ struct HistoryTranscriptDetail: View {
             isLoading: actions.work == .retranscribing,
             isOpen: isShowingModes
         ) {
-            isShowingModes.toggle()
+            // Voice Messages Dictate has one mode, so there is nothing to pick.
+            if VoiceMessages.simplifiedUI, let mode = modeManager.currentEffectiveConfiguration {
+                retranscribe(using: mode)
+            } else {
+                isShowingModes.toggle()
+            }
         }
         .disabled(actions.isWorking || audioURL == nil)
-        .help(audioURL == nil ? "The audio wasn't kept, so it can't be transcribed again." : "Pick a mode and transcribe again")
+        .help(
+            audioURL == nil
+                ? "The audio wasn't kept, so it can't be transcribed again."
+                : VoiceMessages.simplifiedUI ? "Transcribe again" : "Pick a mode and transcribe again")
         .popover(isPresented: $isShowingModes, arrowEdge: .bottom) {
             ModePopover(selectedModeId: modeManager.currentEffectiveConfiguration?.id) { mode in
                 modeManager.setActiveConfiguration(mode)
-                isShowingModes = false
-                actions.retranscribe(
-                    transcription,
-                    using: mode,
-                    engine: engine,
-                    modelContext: modelContext,
-                    onUpdated: onTranscriptionUpdated
-                )
+                retranscribe(using: mode)
             }
         }
     }
 
+    private func retranscribe(using mode: ModeConfig) {
+        isShowingModes = false
+        actions.retranscribe(
+            transcription,
+            using: mode,
+            engine: engine,
+            modelContext: modelContext,
+            onUpdated: onTranscriptionUpdated
+        )
+    }
+
+    /// Hidden in Voice Messages Dictate, which has no AI enhancement.
+    @ViewBuilder
     private func enhanceChip(title: LocalizedStringKey) -> some View {
-        JournalChip(
-            actions.work == .enhancing ? "Enhancing…" : title,
-            systemImage: "wand.and.stars",
-            isLoading: actions.work == .enhancing,
-            isOpen: isShowingPrompts
-        ) {
-            isShowingPrompts.toggle()
-        }
-        .disabled(actions.isWorking)
-        .help("Pick a prompt and enhance")
-        .popover(isPresented: $isShowingPrompts, arrowEdge: .bottom) {
-            JournalPromptPopover(enhancementService: enhancementService) { prompt in
-                isShowingPrompts = false
-                actions.enhance(
-                    transcription,
-                    using: prompt,
-                    enhancementService: enhancementService,
-                    modelContext: modelContext
-                )
+        if !VoiceMessages.simplifiedUI {
+            JournalChip(
+                actions.work == .enhancing ? "Enhancing…" : title,
+                systemImage: "wand.and.stars",
+                isLoading: actions.work == .enhancing,
+                isOpen: isShowingPrompts
+            ) {
+                isShowingPrompts.toggle()
+            }
+            .disabled(actions.isWorking)
+            .help("Pick a prompt and enhance")
+            .popover(isPresented: $isShowingPrompts, arrowEdge: .bottom) {
+                JournalPromptPopover(enhancementService: enhancementService) { prompt in
+                    isShowingPrompts = false
+                    actions.enhance(
+                        transcription,
+                        using: prompt,
+                        enhancementService: enhancementService,
+                        modelContext: modelContext
+                    )
+                }
             }
         }
     }
