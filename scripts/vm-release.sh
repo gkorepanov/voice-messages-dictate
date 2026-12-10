@@ -1,0 +1,47 @@
+#!/bin/zsh
+# Builds, signs and publishes a release: GitHub release asset + Sparkle appcast entry on main.
+# Usage: SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=<notarytool profile> ./scripts/vm-release.sh 1.1
+# NOTARY_PROFILE is optional (skip notarization). The Sparkle EdDSA private key is in the login
+# keychain under account "voice-messages-dictate" (export a backup with sign_update/generate_keys -x).
+set -euo pipefail
+cd "${0:A:h}/.."
+
+version=$1
+build=$(git rev-list --count HEAD)
+app=".local-build/Build/Products/Release/Voice Messages Dictate.app"
+zip=".local-build/VoiceMessagesDictate-$version.zip"
+
+./scripts/vm-build.sh MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build"
+ditto -c -k --keepParent "$app" "$zip"
+if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+    xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun stapler staple "$app"
+    ditto -c -k --keepParent "$app" "$zip"
+fi
+
+gh release create "v$version" "$zip" --target main --title "Voice Messages Dictate $version" --generate-notes
+
+VERSION=$version BUILD=$build \
+MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$app/Contents/Info.plist") \
+URL="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v$version/${zip:t}" \
+SIGNATURE=$(.local-build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update --account voice-messages-dictate "$zip") \
+python3 - <<'PY'
+import os, email.utils
+e = os.environ
+item = f"""        <item>
+            <title>{e['VERSION']}</title>
+            <pubDate>{email.utils.formatdate(usegmt=True)}</pubDate>
+            <sparkle:version>{e['BUILD']}</sparkle:version>
+            <sparkle:shortVersionString>{e['VERSION']}</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>{e['MIN_OS']}</sparkle:minimumSystemVersion>
+            <enclosure url="{e['URL']}" {e['SIGNATURE']} type="application/octet-stream"/>
+        </item>
+"""
+s = open('appcast.xml').read()
+marker = '<title>Voice Messages Dictate</title>\n'
+open('appcast.xml', 'w').write(s.replace(marker, marker + item, 1))
+PY
+
+git add appcast.xml
+git commit -m "Release $version"
+git push origin main
