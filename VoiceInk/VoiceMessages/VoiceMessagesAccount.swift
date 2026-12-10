@@ -17,7 +17,6 @@ final class VoiceMessagesAccount: ObservableObject {
         let dailyLimitMinutes: Double?
         let dailyLeftMinutes: Double?
         let packMinutes: Double
-        let smartMultiplier: Double
     }
 
     /// The starter "Dictation" mode: the only mode this app shows, it carries the chosen model.
@@ -83,19 +82,22 @@ final class VoiceMessagesAccount: ObservableObject {
         await refresh()
     }
 
-    /// Checks the key and loads the balance with one request.
+    /// Checks the key and loads the balance; also picks the fastest API server.
     func refresh() async {
         let key = apiKey
         guard !key.isEmpty else {
             keyStatus = .missing
             return
         }
-        var request = URLRequest(url: VoiceMessages.balanceURL, timeoutInterval: 15)
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, status) = try await VoiceMessagesAPI.race { server in
+                var request = URLRequest(url: server.appendingPathComponent("v1/balance"), timeoutInterval: 15)
+                request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                return (data, (response as! HTTPURLResponse).statusCode)
+            }
             guard key == apiKey else { return }
-            switch (response as? HTTPURLResponse)?.statusCode {
+            switch status {
             case 200:
                 let decoder = JSONDecoder()
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -105,7 +107,7 @@ final class VoiceMessagesAccount: ObservableObject {
                 balance = nil
                 keyStatus = .invalid
             case let status:
-                logger.error("Balance request failed: status=\(status ?? -1, privacy: .public)")
+                logger.error("Balance request failed: status=\(status, privacy: .public)")
                 keyStatus = .unreachable
             }
         } catch {
@@ -144,7 +146,7 @@ extension VoiceMessagesAccount.Balance {
     var totalMinutes: Double { (dailyLeftMinutes ?? 0) + packMinutes }
 
     static func minutes(_ value: Double) -> String {
-        String(format: String(localized: "%@ min"), value.formatted(.number.precision(.fractionLength(0...1))))
+        String(format: String(localized: "%@ min"), value.formatted(.number.precision(.fractionLength(0)).rounded(rule: .down)))
     }
 
     /// "110 of 120 min left today · 20 min in your pack"

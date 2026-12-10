@@ -212,10 +212,10 @@ extension ViewType {
         .dictionary,
         .models,
         .audio,
+        .settings,
     ]
 
     static let secondaryItems: [ViewType] = [
-        .settings,
         .license,
     ]
 

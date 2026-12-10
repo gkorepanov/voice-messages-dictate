@@ -4,44 +4,50 @@ class OpenAICompatibleTranscriptionService {
     func transcribe(
         audioURL: URL, model: CustomCloudModel, context: TranscriptionRequestContext, timeout: TimeInterval
     ) async throws -> String {
-        guard let url = URL(string: model.apiEndpoint) else {
-            throw NSError(
-                domain: "CustomWhisperTranscriptionService", code: -1,
-                userInfo: [NSLocalizedDescriptionKey: "Invalid API endpoint URL"])
-        }
-
-        let boundary = "Boundary-\(UUID().uuidString)"
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = timeout
-        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(model.apiKey)", forHTTPHeaderField: "Authorization")
-
-        let trimmedURL = VoiceMessages.isAPI(url) ? await VoiceMessagesPauseTrimmer.trimmed(audioURL) : nil
+        let isVoiceMessages = VoiceMessagesModel.allCases.contains { $0.modelID == model.id }
+        let trimmedURL = isVoiceMessages ? await VoiceMessagesPauseTrimmer.trimmed(audioURL) : nil
         defer { trimmedURL.map { try? FileManager.default.removeItem(at: $0) } }
+        let boundary = "Boundary-\(UUID().uuidString)"
         let body = try buildRequestBody(
             audioURL: trimmedURL ?? audioURL, modelName: model.modelName, boundary: boundary, context: context)
-        // Ephemeral session per request: the shared session persists Alt-Svc and upgrades
-        // new connections to HTTP/3, but QUIC bulk uploads blackhole behind VPNs that drop
-        // full-size UDP datagrams (e.g. GlobalProtect), timing out large audio uploads.
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
-        let (data, response) = try await session.upload(for: request, from: body)
 
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw CloudTranscriptionError.networkError(URLError(.badServerResponse))
-        }
-
-        if VoiceMessages.isAPI(url) {
-            Task { @MainActor in await VoiceMessagesAccount.shared.refresh() }
-        }
-
-        if !(200...299).contains(httpResponse.statusCode) {
-            if let error = VoiceMessagesAPIError(statusCode: httpResponse.statusCode, endpoint: url) {
-                throw error
+        func upload(to url: URL) async throws -> VoiceMessagesAPI.Response {
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.timeoutInterval = timeout
+            request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer \(model.apiKey)", forHTTPHeaderField: "Authorization")
+            // Ephemeral session per request: the shared session persists Alt-Svc and upgrades
+            // new connections to HTTP/3, but QUIC bulk uploads blackhole behind VPNs that drop
+            // full-size UDP datagrams (e.g. GlobalProtect), timing out large audio uploads.
+            let session = URLSession(configuration: .ephemeral)
+            defer { session.finishTasksAndInvalidate() }
+            let (data, response) = try await session.upload(for: request, from: body)
+            guard let httpResponse = response as? HTTPURLResponse else {
+                throw CloudTranscriptionError.networkError(URLError(.badServerResponse))
             }
+            return (data, httpResponse.statusCode)
+        }
+
+        let (data, status): VoiceMessagesAPI.Response
+        if isVoiceMessages {
+            defer { Task { @MainActor in await VoiceMessagesAccount.shared.refresh() } }
+            (data, status) = try await VoiceMessagesAPI.failover {
+                try await upload(to: $0.appendingPathComponent("v1/audio/transcriptions"))
+            }
+            if let error = VoiceMessagesAPIError(statusCode: status) { throw error }
+        } else {
+            guard let url = URL(string: model.apiEndpoint) else {
+                throw NSError(
+                    domain: "CustomWhisperTranscriptionService", code: -1,
+                    userInfo: [NSLocalizedDescriptionKey: "Invalid API endpoint URL"])
+            }
+            (data, status) = try await upload(to: url)
+        }
+
+        guard (200...299).contains(status) else {
             let errorMessage = String(data: data, encoding: .utf8) ?? "No error message"
-            throw CloudTranscriptionError.apiRequestFailed(statusCode: httpResponse.statusCode, message: errorMessage)
+            throw CloudTranscriptionError.apiRequestFailed(statusCode: status, message: errorMessage)
         }
 
         do {

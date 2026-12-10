@@ -9,12 +9,8 @@ struct VoiceMessagesView: View {
         SettingsPage(title: "Voice Messages") {
             SettingsSection("Key") {
                 VoiceMessagesKeyField()
-                LabeledContent {
-                    Button("Get Key in Telegram") { VoiceMessagesAccount.openBot(VoiceMessages.getKeyURL) }
-                } label: {
-                    Text("The bot opens Settings → API with your personal key.")
-                        .foregroundStyle(AppTheme.Text.secondary)
-                }
+            } accessory: {
+                Button("Get Key in Telegram") { VoiceMessagesAccount.openBot(VoiceMessages.getKeyURL) }
             }
 
             SettingsSection("Model") {
@@ -26,9 +22,8 @@ struct VoiceMessagesView: View {
             } accessory: {
                 Button("Refresh") { Task { await account.refresh() } }
                     .disabled(account.apiKey.isEmpty)
+                Button("Top Up in Telegram") { VoiceMessagesAccount.openBot() }
             }
-
-            VoiceMessagesCredits()
         }
         .task { await account.refresh() }
     }
@@ -139,26 +134,10 @@ struct VoiceMessagesBalanceRows: View {
             LabeledContent("Minute pack") {
                 Text(VoiceMessagesAccount.Balance.minutes(balance.packMinutes))
             }
-            if account.model == .smart {
-                LabeledContent("smart") {
-                    Text(
-                        String(
-                            format: String(localized: "uses minutes %@× faster"),
-                            balance.smartMultiplier.formatted(.number.precision(.fractionLength(0...1))))
-                    )
-                    .foregroundStyle(AppTheme.Text.secondary)
-                }
-            }
         } else {
             LabeledContent("Minutes") {
                 Text(account.keyStatus == .checking ? "…" : "—").foregroundStyle(AppTheme.Text.secondary)
             }
-        }
-        LabeledContent {
-            Button("Top Up in Telegram") { VoiceMessagesAccount.openBot() }
-        } label: {
-            Text("Buy a subscription or a minute pack in the bot.")
-                .foregroundStyle(AppTheme.Text.secondary)
         }
     }
 }

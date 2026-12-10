@@ -54521,40 +54521,6 @@
         }
       }
     },
-    "Buy a subscription or a minute pack in the bot." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaufe im Bot ein Abo oder ein Minutenpaket."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Achetez un abonnement ou un pack de minutes dans le bot."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ボットでサブスクリプションまたは分数パックを購入できます。"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Купите подписку или пакет минут в боте."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在机器人中购买订阅或分钟包。"
-          }
-        }
-      }
-    },
     "Can't reach Voice Messages right now. The key is saved." : {
       "localizations" : {
         "de" : {
@@ -54959,40 +54925,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始听写"
-          }
-        }
-      }
-    },
-    "The bot opens Settings → API with your personal key." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Bot öffnet Einstellungen → API mit deinem persönlichen Schlüssel."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le bot ouvre Réglages → API avec votre clé personnelle."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ボットが「設定 → API」を開き、あなた専用のキーを表示します。"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Бот откроет Настройки → API с вашим личным ключом."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "机器人会打开“设置 → API”，显示你的个人密钥。"
           }
         }
       }
@@ -55439,74 +55371,6 @@
         }
       }
     },
-    "Super fast: an hour of audio in about 35 seconds. Great Russian and 90+ languages, the same model as in Voice Messages bot. Uses minutes 1 to 1." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Superschnell: eine Stunde Audio in etwa 35 Sekunden. Hervorragend für Russisch und über 90 weitere Sprachen, dasselbe Modell wie im Voice Messages-Bot. Verbraucht Minuten 1 zu 1."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultra rapide : une heure d'audio en 35 secondes environ. Excellent en russe et dans plus de 90 langues, le même modèle que dans le bot Voice Messages. Consomme les minutes à 1 pour 1."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "超高速：1時間の音声を約35秒で処理。ロシア語をはじめ90以上の言語に対応し、Voice Messages ボットと同じモデルです。分数は1対1で消費されます。"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Супербыстрая: час аудио примерно за 35 секунд. Отлично понимает русский и ещё 90+ языков — та же модель, что и в боте Voice Messages. Минуты расходуются 1 к 1."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "超快：约 35 秒处理一小时音频。俄语及 90 多种语言表现出色，与 Voice Messages 机器人使用相同模型。分钟按 1:1 消耗。"
-          }
-        }
-      }
-    },
-    "Ultra-accurate model, close to 100% quality, for very complex technical dictation and AI agents. Uses minutes 6 times faster." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Äußerst genaues Modell mit nahezu 100 % Qualität für sehr komplexe technische Diktate und KI-Agenten. Verbraucht Minuten 6-mal schneller."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle ultra précis, qualité proche de 100 %, pour la dictée technique très complexe et les agents IA. Consomme les minutes 6 fois plus vite."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "超高精度モデル。ほぼ100%の品質で、非常に複雑な技術的な口述やAIエージェント向けです。分数は6倍の速さで消費されます。"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сверхточная модель, качество почти 100%, для очень сложной технической диктовки и AI-агентов. Минуты расходуются в 6 раз быстрее."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "超高精度模型，质量接近 100%，适用于非常复杂的技术听写和 AI 智能体。分钟消耗速度为 6 倍。"
-          }
-        }
-      }
-    },
     "Your Voice Messages key is not valid. Get a new key in @my_voice_messages_bot." : {
       "localizations" : {
         "de" : {
@@ -55643,40 +55507,6 @@
         }
       }
     },
-    "uses minutes %@× faster" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "verbraucht Minuten %@× schneller"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "consomme les minutes %@× plus vite"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分数を%@倍の速さで消費"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "расходует минуты в %@ раз быстрее"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分钟消耗速度为 %@ 倍"
-          }
-        }
-      }
-    },
     "Minutes" : {
       "localizations" : {
         "de" : {
@@ -55759,6 +55589,74 @@
     },
     "smart" : {
       "shouldTranslate" : false
+    },
+    "Very fast, great for Russian and 90+ languages. The same model as in the bot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr schnell, hervorragend für Russisch und über 90 weitere Sprachen. Dasselbe Modell wie im Bot."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Très rapide, excellent en russe et dans plus de 90 langues. Le même modèle que dans le bot."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非常に高速。ロシア語をはじめ90以上の言語に対応。ボットと同じモデルです。"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очень быстрая, отлично понимает русский и ещё 90+ языков. Та же модель, что в боте."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速度极快，擅长俄语及 90 多种其他语言。与机器人中的模型相同。"
+          }
+        }
+      }
+    },
+    "Most accurate, for complex technical dictation and AI agents. Uses minutes 6× faster." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am genauesten, für komplexe technische Diktate und KI-Agenten. Verbraucht Minuten 6× schneller."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le plus précis, pour la dictée technique complexe et les agents IA. Consomme les minutes 6× plus vite."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最も正確。複雑な技術的ディクテーションやAIエージェント向け。分数を6倍速く消費します。"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Самая точная, для сложной технической диктовки и AI-агентов. Тратит минуты в 6 раз быстрее."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最精准，适合复杂的技术听写和 AI 智能体。分钟消耗速度为 6 倍。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

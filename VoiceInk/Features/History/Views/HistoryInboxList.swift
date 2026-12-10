@@ -21,7 +21,7 @@ struct HistoryInboxList: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 // Shown while modes load too, so the list doesn't jump when they arrive.
-                if !modeOptions.isEmpty || (isLoadingModes && !transcriptions.isEmpty) {
+                if !VoiceMessages.simplifiedUI, !modeOptions.isEmpty || (isLoadingModes && !transcriptions.isEmpty) {
                     HistoryModeFilterBar(options: modeOptions, selection: $selectedMode)
                         .padding(.bottom, 14)
                 }

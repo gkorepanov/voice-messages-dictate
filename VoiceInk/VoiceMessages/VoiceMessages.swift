@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// Voice Messages Dictate: branding, the Voice Messages API, and which VoiceInk UI stays hidden.
 ///
@@ -14,18 +15,6 @@ enum VoiceMessages {
     static let sourceURL = URL(string: "https://github.com/gkorepanov/voice-messages-dictate")!
     static let upstreamURL = URL(string: "https://github.com/Beingpax/VoiceInk")!
     static let upstreamVersion = "2.30"
-
-    /// GeoDNS: Russia goes to Yandex Cloud, everyone else to AWS Frankfurt. To pin a region
-    /// (https://ru-api… or https://gl-api…) or test another server:
-    /// `defaults write ai.avatarify.VoiceMessagesDictate VoiceMessagesAPIBaseURL https://gl-api.voicebot.avatarify.ai`
-    static var apiBaseURL: URL {
-        URL(string: UserDefaults.standard.string(forKey: "VoiceMessagesAPIBaseURL") ?? "https://api.voicebot.avatarify.ai")!
-    }
-
-    static var transcriptionsURL: URL { apiBaseURL.appendingPathComponent("v1/audio/transcriptions") }
-    static var balanceURL: URL { apiBaseURL.appendingPathComponent("v1/balance") }
-
-    static func isAPI(_ url: URL) -> Bool { url.host == apiBaseURL.host }
 
     static let simplifiedUI = true
     static let hiddenPages: Set<ViewType> = [.modes, .models, .transcribeAudio, .dictionary, .license]
@@ -59,9 +48,9 @@ enum VoiceMessagesModel: String, CaseIterable, Identifiable {
     var summary: String {
         switch self {
         case .fast:
-            String(localized: "Super fast: an hour of audio in about 35 seconds. Great Russian and 90+ languages, the same model as in Voice Messages bot. Uses minutes 1 to 1.")
+            String(localized: "Very fast, great for Russian and 90+ languages. The same model as in the bot.")
         case .smart:
-            String(localized: "Ultra-accurate model, close to 100% quality, for very complex technical dictation and AI agents. Uses minutes 6 times faster.")
+            String(localized: "Most accurate, for complex technical dictation and AI agents. Uses minutes 6× faster.")
         }
     }
 
@@ -76,9 +65,74 @@ enum VoiceMessagesModel: String, CaseIterable, Identifiable {
             name: "voice-messages-\(rawValue)",
             displayName: "Voice Messages \(rawValue)",
             description: summary,
-            apiEndpoint: VoiceMessages.transcriptionsURL.absoluteString,
+            // Requests go through VoiceMessagesAPI; this GeoDNS address only serves VoiceInk code that calls it directly.
+            apiEndpoint: "https://api.voicebot.avatarify.ai/v1/audio/transcriptions",
             modelName: rawValue
         )
+    }
+}
+
+/// The API runs in Russia (ru-api, Yandex Cloud) and outside it (gl-api, AWS Frankfurt), and some networks reach
+/// only one of them. Requests go to the server that answered last and fall back to the other one; every balance
+/// check asks both servers at once and keeps the one that answers first.
+/// To pin one server or test another: `defaults write ai.avatarify.VoiceMessagesDictate VoiceMessagesAPIBaseURL https://…`
+enum VoiceMessagesAPI {
+    typealias Response = (data: Data, status: Int)
+
+    private static let regions = ["https://ru-api.voicebot.avatarify.ai", "https://gl-api.voicebot.avatarify.ai"]
+    private static let logger = Logger(subsystem: "com.prakashjoshipax.voiceink", category: "VoiceMessagesAPI")
+
+    private static var lastServer: String? {
+        get { UserDefaults.standard.string(forKey: "VoiceMessagesAPIServer") }
+        set { UserDefaults.standard.set(newValue, forKey: "VoiceMessagesAPIServer") }
+    }
+
+    /// The server that answered last comes first.
+    static var servers: [URL] {
+        let servers = UserDefaults.standard.string(forKey: "VoiceMessagesAPIBaseURL").map { [$0] }
+            ?? regions.filter { $0 == lastServer } + regions.filter { $0 != lastServer }
+        return servers.map { URL(string: $0)! }
+    }
+
+    /// Tries the servers one by one and moves on when a server can't be reached or answers 5xx.
+    static func failover(_ send: (URL) async throws -> Response) async throws -> Response {
+        var last: Result<Response, Error> = .failure(URLError(.cannotConnectToHost))
+        for server in servers {
+            do {
+                last = .success(try await send(server))
+            } catch let error as URLError where error.code != .cancelled {
+                last = .failure(error)
+            }
+            if case .success(let response) = last, response.status < 500 { return use(server, response) }
+            logger.error("\(server, privacy: .public) failed: \(String(describing: last), privacy: .public)")
+        }
+        return try last.get()
+    }
+
+    /// Asks all servers at once and keeps the first answer below 500: the fastest server that works.
+    static func race(_ send: @escaping @Sendable (URL) async throws -> Response) async throws -> Response {
+        try await withThrowingTaskGroup(of: (URL, Response).self) { group in
+            for server in servers {
+                group.addTask { (server, try await send(server)) }
+            }
+            var last: Result<Response, Error> = .failure(URLError(.cannotConnectToHost))
+            while let result = await group.nextResult() {
+                if case .success(let (server, response)) = result, response.status < 500 {
+                    group.cancelAll()
+                    return use(server, response)
+                }
+                last = result.map { $0.1 }
+            }
+            return try last.get()
+        }
+    }
+
+    private static func use(_ server: URL, _ response: Response) -> Response {
+        if lastServer != server.absoluteString {
+            logger.notice("Switching to \(server, privacy: .public)")
+            lastServer = server.absoluteString
+        }
+        return response
     }
 }
 
@@ -88,8 +142,7 @@ enum VoiceMessagesAPIError: LocalizedError {
     case outOfMinutes
     case busy
 
-    init?(statusCode: Int, endpoint: URL) {
-        guard VoiceMessages.isAPI(endpoint) else { return nil }
+    init?(statusCode: Int) {
         switch statusCode {
         case 401: self = .invalidKey
         case 402: self = .outOfMinutes

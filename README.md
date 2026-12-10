@@ -48,10 +48,10 @@ Requires Xcode 26 on an Apple Silicon Mac.
 ./scripts/vm-release.sh 1.1 # signed release + appcast entry (see the script header)
 ```
 
-The app talks to `https://api.voicebot.avatarify.ai` (GeoDNS picks the Russian or the global server). `VoiceMessagesAPIBaseURL` in user defaults pins a region or another server:
+The API runs on two servers: `ru-api.voicebot.avatarify.ai` (Russia) and `gl-api.voicebot.avatarify.ai` (everywhere else). Every balance check asks both and keeps the one that answers first; a dictation goes to that server and retries on the other one if it can't be reached or fails with 5xx. `VoiceMessagesAPIBaseURL` in user defaults pins one server or another one for testing:
 
 ```sh
-defaults write ai.avatarify.VoiceMessagesDictate VoiceMessagesAPIBaseURL https://gl-api.voicebot.avatarify.ai  # or ru-api
+defaults write ai.avatarify.VoiceMessagesDictate VoiceMessagesAPIBaseURL https://gl-api.voicebot.avatarify.ai
 ```
 
 See [BUILDING.md](BUILDING.md) for VoiceInk's general build notes.

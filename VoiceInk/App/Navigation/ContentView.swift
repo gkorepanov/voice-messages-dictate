@@ -8,7 +8,7 @@ enum ViewType: String, CaseIterable, Identifiable {
     case models = "AI Models"
     case transcribeAudio = "Transcribe Audio"
     case history = "History"
-    case audio = "Audio"
+    case audio = "Audio Settings"
     case dictionary = "Dictionary"
     case settings = "Settings"
     case license = "VoiceInk Pro"
