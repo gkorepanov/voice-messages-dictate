@@ -8,31 +8,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk"
+            "value" : "Voice Messages Dictate"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "VoiceInk"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk"
+            "value" : "Voice Messages Dictate"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk"
+            "value" : "Voice Messages Dictate"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk"
+            "value" : "Voice Messages Dictate"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice Messages Dictate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice Messages Dictate"
           }
         }
       }
@@ -44,66 +50,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk"
+            "value" : "Voice Messages Dictate"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "VoiceInk"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk"
+            "value" : "Voice Messages Dictate"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk"
+            "value" : "Voice Messages Dictate"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk"
-          }
-        }
-      }
-    },
-    "CFBundleTypeName" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Audio-/Videodatei"
+            "value" : "Voice Messages Dictate"
           }
         },
-        "en" : {
+        "ru" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Audio/Video File"
+            "state" : "translated",
+            "value" : "Voice Messages Dictate"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音频/视频文件"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fichier audio/vidéo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "音声/動画ファイル"
+            "value" : "Voice Messages Dictate"
           }
         }
       }
@@ -115,31 +92,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk muss mit Ihrem Browser interagieren, um die aktuelle Website zu erkennen und website-spezifische Konfigurationen anzuwenden."
+            "value" : "Voice Messages Dictate muss mit Ihrem Browser interagieren, um die aktuelle Website zu erkennen und website-spezifische Konfigurationen anzuwenden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "VoiceInk needs to interact with your browser to detect the current website for applying website-specific configurations."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VoiceInk 需要与浏览器交互以检测当前网站，从而应用针对特定网站的配置。"
+            "value" : "Voice Messages Dictate needs to interact with your browser to detect the current website for applying website-specific configurations."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk doit interagir avec votre navigateur pour détecter le site Web actuel afin d'appliquer des configurations spécifiques au site Web."
+            "value" : "Voice Messages Dictate doit interagir avec votre navigateur pour détecter le site Web actuel afin d'appliquer des configurations spécifiques au site Web."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInkは、開いているウェブサイトに応じた設定を適用するためにブラウザと連携する必要があります。"
+            "value" : "Voice Messages Dictateは、開いているウェブサイトに応じた設定を適用するためにブラウザと連携する必要があります。"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice Messages Dictate нужно взаимодействовать с браузером, чтобы определять текущий сайт и применять настройки для конкретных сайтов."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice Messages Dictate 需要与浏览器交互以检测当前网站，从而应用针对特定网站的配置。"
           }
         }
       }
@@ -160,12 +143,6 @@
             "value" : ""
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : ""
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -173,6 +150,18 @@
           }
         },
         "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ""
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : ""
@@ -187,31 +176,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk benötigt Zugriff auf Ihr Mikrofon, um Audio für die Transkription aufzunehmen."
+            "value" : "Voice Messages Dictate benötigt Zugriff auf Ihr Mikrofon, um Audio für die Transkription aufzunehmen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "VoiceInk needs access to your microphone to record audio for transcription."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VoiceInk 需要访问麦克风以录制音频用于转录。"
+            "value" : "Voice Messages Dictate needs access to your microphone to record audio for transcription."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk a besoin d'accéder à votre microphone pour enregistrer l'audio à des fins de transcription."
+            "value" : "Voice Messages Dictate a besoin d'accéder à votre microphone pour enregistrer l'audio à des fins de transcription."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInkは、文字起こし用の音声を録音するためにマイクへのアクセスが必要です。"
+            "value" : "Voice Messages Dictateは、文字起こし用の音声を録音するためにマイクへのアクセスが必要です。"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice Messages Dictate нужен доступ к микрофону, чтобы записывать аудио для распознавания."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice Messages Dictate 需要访问麦克风以录制音频用于转录。"
           }
         }
       }
@@ -222,31 +217,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk benötigt Zugriff auf die Bildschirmaufnahme, um Kontext von Ihrem Bildschirm für eine höhere Transkriptionsgenauigkeit zu erfassen."
+            "value" : "Voice Messages Dictate benötigt Zugriff auf die Bildschirmaufnahme, um Kontext von Ihrem Bildschirm für eine höhere Transkriptionsgenauigkeit zu erfassen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "VoiceInk needs screen recording access to understand context from your screen for improved transcription accuracy."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VoiceInk 需要屏幕录制权限以理解屏幕上的上下文，提高转录准确性。"
+            "value" : "Voice Messages Dictate needs screen recording access to understand context from your screen for improved transcription accuracy."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInk a besoin d'un accès à l'enregistrement d'écran pour comprendre le contexte de votre écran afin d'améliorer la précision de la transcription."
+            "value" : "Voice Messages Dictate a besoin d'un accès à l'enregistrement d'écran pour comprendre le contexte de votre écran afin d'améliorer la précision de la transcription."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VoiceInkは、文字起こしの精度を高めるために画面の内容を理解する画面収録アクセス権が必要です。"
+            "value" : "Voice Messages Dictateは、文字起こしの精度を高めるために画面の内容を理解する画面収録アクセス権が必要です。"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice Messages Dictate нужен доступ к записи экрана, чтобы учитывать контекст на экране и точнее распознавать речь."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice Messages Dictate 需要屏幕录制权限以理解屏幕上的上下文，提高转录准确性。"
           }
         }
       }
