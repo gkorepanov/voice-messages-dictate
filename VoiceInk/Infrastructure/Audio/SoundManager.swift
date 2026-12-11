@@ -33,13 +33,21 @@ class SoundManager: ObservableObject {
         setupSounds()
     }
 
+    private func tap() {
+        if UserDefaults.standard.bool(forKey: "dictationHaptics") {
+            NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+        }
+    }
+
     func playStartSound() {
+        tap()
         let sounds = CustomSoundManager.shared
         guard sounds.isSoundEnabled(for: .start) else { return }
         playbackEngine.playStartSound(level: sounds.volume(for: .start))
     }
 
     func playStopSound() {
+        tap()
         let sounds = CustomSoundManager.shared
         guard sounds.isSoundEnabled(for: .stop) else { return }
         playbackEngine.playStopSound(level: sounds.volume(for: .stop))

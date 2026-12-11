@@ -38,68 +38,33 @@ struct AppNotificationView: View {
     }
 
     var body: some View {
-        ZStack {
-            HStack(alignment: .center, spacing: 12) {
-                // Type icon
-                Image(systemName: type.iconName)
-                    .font(.title3.weight(.medium))
-                    .foregroundColor(type.iconColor)
-                    .frame(width: 20, height: 20)
-
-                // Single message text
-                Text(title)
-                    .font(.callout)
-                    .fontWeight(.medium)
-                    .foregroundColor(AppTheme.OnDark.text)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-
-                Spacer()
-
-                if let actionButton {
-                    Button(action: {
-                        actionButton.action()
-                        onClose()
-                    }) {
-                        Text(actionButton.label)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(AppTheme.OnDark.text)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(AppTheme.OnDark.fill)
-                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.small))
-                    }
-                    .buttonStyle(PlainButtonStyle())
+        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let textWidth = min(300, ceil((title as NSString).size(withAttributes: [.font: font]).width) + 2)
+        HStack(spacing: 10) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 34, height: 34)
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Color(red: 0.08, green: 0.16, blue: 0.24))
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: textWidth, alignment: .leading)
+            if let actionButton {
+                Button(actionButton.label) {
+                    actionButton.action()
+                    onClose()
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(Color(red: 0.06, green: 0.54, blue: 0.88))
+                .buttonBorderShape(.capsule)
+                .fixedSize()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
         }
-        .frame(minWidth: 220, maxWidth: 750, minHeight: 44)
-        .background(
-            RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
-                .fill(.clear)
-                .background(HUDPanelBackground(cornerRadius: AppTheme.Radius.large))
-        )
-        .overlay(
-            // Subtle inner border
-            RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
-                .strokeBorder(AppTheme.OnDark.fill, lineWidth: 0.5)
-        )
-        .overlay(
-            VStack {
-                Spacer()
-                GeometryReader { geometry in
-                    TimelineView(.animation(minimumInterval: nil, paused: countdown.isPaused)) { context in
-                        Rectangle()
-                            .fill(type.iconColor.opacity(0.8))
-                            .frame(width: geometry.size.width * countdown.fraction(at: context.date), height: 2)
-                    }
-                }
-                .frame(height: 2)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous))
-        )
+        .fixedSize()
+        .padding(.leading, 9).padding(.trailing, 16).padding(.vertical, 9)
+        .background(LinearGradient(colors: [.white, Color(red: 0.94, green: 0.98, blue: 1)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white, lineWidth: 1))
         .contentShape(Rectangle())
         .background(HoverTracker { hovering in onHover?(hovering) })
         // A click anywhere runs the notification's action, if any, and dismisses it.

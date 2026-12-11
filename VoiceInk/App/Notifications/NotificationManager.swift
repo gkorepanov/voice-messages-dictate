@@ -33,9 +33,11 @@ final class NotificationManager {
             onTap: onTap,
             actionButton: actionButton
         )
+        if VoiceMessages.simplifiedUI, type != .error, presentation.item?.type == .error,
+           presentation.isShown, !isHiding { return item.id }
         let countdown = NotificationCountdown(duration: duration, deadline: Date().addingTimeInterval(duration))
 
-        if type == .error {
+        if type == .error && !VoiceMessages.simplifiedUI {
             SoundManager.shared.playEscSound()
         }
 
@@ -193,7 +195,7 @@ final class NotificationManager {
         guard let screen else { return nil }
         let screenRect = screen.visibleFrame
         let bottomPadding: CGFloat = 24
-        let componentHeight: CGFloat = 34
+        let componentHeight: CGFloat = 52
         let notificationSpacing: CGFloat = 16
         let pillY = screenRect.minY + bottomPadding + componentHeight + notificationSpacing
         return NSRect(

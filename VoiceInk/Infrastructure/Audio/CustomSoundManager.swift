@@ -6,6 +6,7 @@ class CustomSoundManager: ObservableObject {
     static let shared = CustomSoundManager()
 
     enum BuiltInSound: String, CaseIterable, Identifiable {
+        case softStart, softStop, keyStart, keyStop
         case sound1
         case sound2
         case sound3
@@ -17,12 +18,18 @@ class CustomSoundManager: ObservableObject {
         var id: String { rawValue }
 
         var displayName: String {
-            String(localized: "Sound \(number)")
+            switch self {
+            case .softStart: dictateText("Soft click · down", "Мягкий клик · нажать")
+            case .softStop: dictateText("Soft click · up", "Мягкий клик · отпустить")
+            case .keyStart: dictateText("Key · down", "Клавиша · нажать")
+            case .keyStop: dictateText("Key · up", "Клавиша · отпустить")
+            default: String(localized: "Sound \(number)")
+            }
         }
 
         var fileExtension: String {
             switch self {
-            case .sound1, .sound2, .sound3, .sound4, .sound7:
+            case .softStart, .softStop, .keyStart, .keyStop, .sound1, .sound2, .sound3, .sound4, .sound7:
                 return "wav"
             case .sound5, .sound6:
                 return "mp3"
@@ -51,9 +58,9 @@ class CustomSoundManager: ObservableObject {
         var defaultBuiltInSound: BuiltInSound {
             switch self {
             case .start:
-                return .sound5
+                return .softStart
             case .stop:
-                return .sound6
+                return .softStop
             }
         }
     }
