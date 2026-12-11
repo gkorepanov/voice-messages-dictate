@@ -116,7 +116,7 @@ struct MenuBarView: View {
             Divider()
 
             Button("Retry Last Transcription") {
-                LastTranscriptionService.retryLastTranscription(
+                LastTranscriptionService.retryLastTranscription(engine: engine,
                     from: engine.modelContext,
                     transcriptionModelManager: transcriptionModelManager,
                     serviceRegistry: engine.serviceRegistry,
@@ -184,7 +184,7 @@ struct MenuBarView: View {
             }
 
             Button("Top Up Minutes…") {
-                VoiceMessagesAccount.openBot()
+                VoiceMessagesAccount.openBot(VoiceMessages.topUpURL)
             }
         }
     }

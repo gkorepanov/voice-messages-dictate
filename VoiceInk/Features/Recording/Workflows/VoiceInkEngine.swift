@@ -102,7 +102,8 @@ class VoiceInkEngine: NSObject, ObservableObject {
     @Published var partialTranscript: String = ""
     var currentSession: TranscriptionSession?
     private var currentSessionTranscriptionConfiguration: TranscriptionRuntimeConfiguration?
-    private(set) var activeRecordingStartID: UUID?
+    lazy var dictations = DictationQueue(self)
+    var activeRecordingStartID: UUID?
     private var activePipelineTranscriptionID: UUID?
     private var canceledPipelineTranscriptionIDs = Set<UUID>()
     private var activeRecordingUseCase: RecordingUseCase = .newSession
@@ -165,6 +166,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
 
         setupNotifications()
         createRecordingsDirectoryIfNeeded()
+        if VoiceMessages.simplifiedUI { dictations.recover() }
     }
 
     private func createRecordingsDirectoryIfNeeded() {
@@ -179,6 +181,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
     // MARK: - Toggle Record
 
     func toggleRecord(modeId: UUID? = nil, isAssistantFollowUp: Bool = false, sendAfterPaste: Bool = false) async {
+        if VoiceMessages.simplifiedUI { return await dictations.toggle(send: sendAfterPaste) }
         if recordingState == .starting {
             await cancelRecording()
             return
@@ -725,6 +728,7 @@ class VoiceInkEngine: NSObject, ObservableObject {
     // MARK: - Cancellation
 
     func cancelRecording() async {
+        if VoiceMessages.simplifiedUI { return await dictations.cancel() }
         let shouldFinishSessionImmediately: Bool
         switch recordingState {
         case .starting, .recording:

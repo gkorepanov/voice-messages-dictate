@@ -95,7 +95,9 @@ extension Transcription {
 
     /// The original and enhanced text (empty if none) as single lines, from the start of the text only.
     var historyRowLines: (original: String, enhanced: String) {
-        (Self.historyRowLine(text), enhancedHistoryText.map(Self.historyRowLine) ?? "")
+        if transcriptionStatus == TranscriptionStatus.silence.rawValue { return (dictateText("No voice detected", "Речь не обнаружена"), "") }
+        if transcriptionStatus == TranscriptionStatus.pending.rawValue && text.isEmpty { return (dictateText("In progress…", "В работе…"), "") }
+        return (Self.historyRowLine(text), enhancedHistoryText.map(Self.historyRowLine) ?? "")
     }
 
     private static func historyRowLine(_ text: String) -> String {

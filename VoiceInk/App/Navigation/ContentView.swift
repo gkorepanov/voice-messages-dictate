@@ -23,6 +23,7 @@ final class MainWindowNavigation: ObservableObject {
     @Published var dictionarySettingsRequested = false
     @Published var modelSettingsRequest: ModelSettingsSection?
     @Published var modelCatalogScopeRequest: ModelCatalogScope?
+    @Published var historyRequest: UUID?
     @Published var historySettingsRequested = false
     @Published var modeEditRequest: UUID?
     @Published var modelFocusRequest: ModelCatalogFocus?
@@ -217,7 +218,7 @@ struct ContentView: View {
     private func detailView(for viewType: ViewType) -> some View {
         switch viewType {
         case .dashboard:
-            DashboardView()
+            if VoiceMessages.simplifiedUI { DictationHome() } else { DashboardView() }
         case .voiceMessages:
             VoiceMessagesView()
         case .models:

@@ -3,10 +3,14 @@ import SwiftData
 
 class LastTranscriptionService: ObservableObject {
 
-    static func getLastTranscription(from modelContext: ModelContext) -> Transcription? {
+    static func getLastTranscription(from modelContext: ModelContext, completedOnly: Bool = false) -> Transcription? {
         var descriptor = FetchDescriptor<Transcription>(
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
+        if completedOnly && VoiceMessages.simplifiedUI {
+            let completed = TranscriptionStatus.completed.rawValue
+            descriptor.predicate = #Predicate { $0.transcriptionStatus == completed }
+        }
         descriptor.fetchLimit = 1
 
         do {
@@ -21,7 +25,7 @@ class LastTranscriptionService: ObservableObject {
     }
 
     static func copyLastTranscription(from modelContext: ModelContext) {
-        guard let lastTranscription = getLastTranscription(from: modelContext) else {
+        guard let lastTranscription = getLastTranscription(from: modelContext, completedOnly: true) else {
             Task { @MainActor in
                 NotificationManager.shared.showNotification(
                     title: String(localized: "No transcription available"),
@@ -58,7 +62,7 @@ class LastTranscriptionService: ObservableObject {
     }
 
     static func pasteLastTranscription(from modelContext: ModelContext) {
-        guard let lastTranscription = getLastTranscription(from: modelContext) else {
+        guard let lastTranscription = getLastTranscription(from: modelContext, completedOnly: true) else {
             ShortcutDiagnostics.notice("utility action=pasteLastTranscription result=ignored reason=no-history")
             Task { @MainActor in
                 NotificationManager.shared.showNotification(
@@ -102,7 +106,7 @@ class LastTranscriptionService: ObservableObject {
         }
     }
 
-    static func retryLastTranscription(
+    static func retryLastTranscription(engine: VoiceInkEngine,
         from modelContext: ModelContext, transcriptionModelManager: TranscriptionModelManager,
         serviceRegistry: TranscriptionServiceRegistry, enhancementService: AIEnhancementService?
     ) {
@@ -120,6 +124,10 @@ class LastTranscriptionService: ObservableObject {
                 return
             }
 
+            if VoiceMessages.simplifiedUI {
+                engine.dictations.retry(lastTranscription, mode: VoiceMessagesAccount.shared.model)
+                return
+            }
             guard
                 let transcriptionConfiguration = ModeRuntimeResolver.transcriptionConfiguration(
                     transcriptionModelManager: transcriptionModelManager

@@ -90,7 +90,7 @@ class CursorPaster {
         }
         let originalText = method.usesClipboard ? text : DirectTextTyper.normalizedText(text)
         var textToDeliver = originalText
-        let smartPunctuation = UserDefaults.standard.bool(forKey: SmartPunctuation.settingsKey)
+        let smartPunctuation = !VoiceMessages.simplifiedUI && UserDefaults.standard.bool(forKey: SmartPunctuation.settingsKey)
         let pasteboard: NSPasteboard? = method.usesClipboard ? NSPasteboard.general : nil
         if smartPunctuation {
             // Settle focus before reading, rather than retaining context across the paste delay.

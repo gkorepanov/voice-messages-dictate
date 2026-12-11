@@ -99,9 +99,9 @@ struct HistoryTranscriptDetail: View {
 
             hairline
 
-            footer
+            footer.disabled(transcription.preferredHistoryText.isEmpty || transcription.transcriptionStatus == TranscriptionStatus.pending.rawValue)
         }
-        .task {
+        .task(id: transcription.preferredHistoryText) {
             // The language tokenizer can take a moment on long text, so count off the main thread.
             let text = transcription.preferredHistoryText
             words = await Task.detached(priority: .utility) { WordCounter.count(in: text) }.value
@@ -192,7 +192,13 @@ struct HistoryTranscriptDetail: View {
             .compactMap { $0 }
             .joined(separator: " · ")
 
-        if transcriptionFailed {
+        if transcription.transcriptionStatus == TranscriptionStatus.silence.rawValue {
+            Text(dictateText("No voice detected", "Речь не обнаружена")).foregroundStyle(.secondary)
+            DictationRetryButtons(row: transcription)
+        } else if transcription.transcriptionStatus == TranscriptionStatus.pending.rawValue {
+            ProgressView(dictateText("In progress…", "В работе…")).controlSize(.small)
+            if !transcription.text.isEmpty { Text(transcription.text).textSelection(.enabled) }
+        } else if transcriptionFailed {
             JournalStep(
                 tint: state.tint,
                 title: state == .failed ? "Couldn’t transcribe" : "Canceled",
@@ -222,7 +228,7 @@ struct HistoryTranscriptDetail: View {
                 finalText(Text(transcription.text))
                 HStack(spacing: 6) {
                     transcribeChip(title: "Transcribe again")
-                    if enhancedText == nil {
+                    if !VoiceMessages.simplifiedUI && enhancedText == nil {
                         enhanceChip(title: "Enhance")
                     }
                 }
@@ -460,13 +466,21 @@ struct HistoryTranscriptDetail: View {
     }
 
     private func copy() {
-        _ = ClipboardManager.copyToClipboard(transcription.preferredHistoryText)
-        CopyFeedback.flash($didCopy)
+        if ClipboardManager.copyToClipboard(transcription.preferredHistoryText) { CopyFeedback.flash($didCopy) }
     }
 
     // MARK: - Step Actions
 
+    @ViewBuilder
     private func transcribeChip(title: LocalizedStringKey) -> some View {
+        if VoiceMessages.simplifiedUI {
+            DictationRetryButtons(row: transcription)
+        } else {
+            legacyTranscribeChip(title: title)
+        }
+    }
+
+    private func legacyTranscribeChip(title: LocalizedStringKey) -> some View {
         JournalChip(
             actions.work == .retranscribing ? "Transcribing…" : title,
             systemImage: "arrow.clockwise",

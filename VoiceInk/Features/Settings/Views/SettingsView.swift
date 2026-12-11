@@ -34,6 +34,11 @@ struct SettingsView: View {
 
     @State private var isRestoreClipboardExpanded = false
 
+    @AppStorage(ScreenCaptureService.dictateOCRKey) private var dictateOCR = false
+    @State private var screenGranted = false
+
+    @AppStorage("dictationHaptics") private var dictationHaptics = false
+
     var body: some View {
         SettingsPage(title: "Settings") {
             SettingsSection {
@@ -154,6 +159,31 @@ struct SettingsView: View {
                 }
             }
 
+            if VoiceMessages.simplifiedUI {
+                SettingsSection("Voice Messages") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle(dictateText("Use active window text (OCR)", "Текст активного окна (OCR)"), isOn: $dictateOCR)
+                        Text(dictateText(
+                            "At the start of dictation, your Mac reads the active window. All recognized text, including private messages, goes to Voice Messages with each audio part. The screenshot stays on this Mac.",
+                            "В начале диктовки Mac читает активное окно. Весь распознанный текст, включая личные сообщения, отправляется в Voice Messages с каждой частью аудио. Снимок остаётся на Mac."
+                        )).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if dictateOCR && !screenGranted {
+                            Button(dictateText("Allow screen recording in System Settings", "Разрешить запись экрана в настройках macOS")) {
+                                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+                            }.buttonStyle(.link)
+                        }
+                    }
+                    .onAppear { screenGranted = dictateOCR && CGPreflightScreenCaptureAccess() }
+                    .onChange(of: dictateOCR) { _, enabled in
+                        guard enabled else { screenGranted = false; return }
+                        Task { screenGranted = await ScreenCaptureService.requestScreenCapturePermissionRegistration() }
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                        screenGranted = dictateOCR && CGPreflightScreenCaptureAccess()
+                    }
+                }
+            }
+
             SettingsSection("Pasting") {
                 SettingsPicker(
                     selection: $finishAndSendKey,
@@ -161,7 +191,7 @@ struct SettingsView: View {
                     title: { FinishAndSendKey(rawValue: $0)?.displayName ?? $0 }
                 ) {
                     HStack(spacing: 4) {
-                        Text("Auto Send")
+                        Text(dictateText("Finish and send with Return", "Завершить и отправить по Enter"))
                         InfoTip("Press Return while recording to stop and deliver the result. VoiceInk will then paste the result and press the selected key to send it. Choose None to disable this feature.")
                     }
                 }
@@ -257,6 +287,9 @@ struct SettingsView: View {
                     title: { $0.displayName }
                 )
                 .searchAnchor(.recorderStyle)
+
+                Toggle(dictateText("Trackpad feedback", "Отклик трекпада"),
+                       isOn: $dictationHaptics)
 
                 if !VoiceMessages.simplifiedUI {
                     Toggle(isOn: $showLiveTranscript) {

@@ -193,6 +193,10 @@ final class RecorderPanelShortcutManager: ObservableObject {
             return
         }
 
+        if VoiceMessages.simplifiedUI {
+            await recorderUIManager.cancelRecording()
+            return
+        }
         let now = Date()
         if let firstTime = firstEscapePressTime,
             now.timeIntervalSince(firstTime) <= escapeDoublePressThreshold

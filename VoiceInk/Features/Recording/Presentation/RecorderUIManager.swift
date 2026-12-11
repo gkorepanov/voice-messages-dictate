@@ -7,15 +7,18 @@ import os
 enum RecorderPanelStyle: String, CaseIterable, Identifiable {
     case notch
     case mini
+    case hybrid
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
         case .notch:
-            return String(localized: "Notch")
+            return dictateText("Always A · Top", "Всегда A · сверху")
         case .mini:
-            return String(localized: "Mini")
+            return dictateText("Always B · Bottom", "Всегда B · снизу")
+        case .hybrid:
+            return dictateText("Hybrid", "Гибрид")
         }
     }
 
@@ -60,6 +63,7 @@ class RecorderUIManager: ObservableObject, RecorderPanelPresenting {
         }
     }
 
+    private var hud: DictationHUD?
     private var notchWindowManager: NotchWindowManager?
     private var miniWindowManager: MiniWindowManager?
     private var panelInvalidationTask: Task<Void, Never>?
@@ -92,6 +96,11 @@ class RecorderUIManager: ObservableObject, RecorderPanelPresenting {
         guard let engine = engine, let recorder = recorder else { return }
         let screen = recorderScreenSelection.resolve()
 
+        if VoiceMessages.simplifiedUI, let screen {
+            if hud == nil { hud = DictationHUD() }
+            hud?.present(engine, screen: screen, style: recorderPanelStyle)
+            return
+        }
         let shown: Bool
 
         switch recorderPanelStyle {
@@ -119,7 +128,7 @@ class RecorderUIManager: ObservableObject, RecorderPanelPresenting {
                 )
             }
             shown = notchWindowManager?.show(on: screen) ?? false
-        case .mini:
+        case .mini, .hybrid:
             if miniWindowManager == nil {
                 miniWindowManager = MiniWindowManager(
                     engine: engine,
@@ -156,6 +165,8 @@ class RecorderUIManager: ObservableObject, RecorderPanelPresenting {
     }
 
     private func hideRecorderPanel() {
+        hud?.orderOut(nil)
+        hud?.contentView = nil
         recorderScreenSelection.reset()
         // `dismissRecorderPanel()` calls this directly and then clears the flag, which calls it
         // again, so this deliberately stays at debug level.
@@ -163,7 +174,7 @@ class RecorderUIManager: ObservableObject, RecorderPanelPresenting {
         switch recorderPanelStyle {
         case .notch:
             notchWindowManager?.hide()
-        case .mini:
+        case .mini, .hybrid:
             miniWindowManager?.hide()
         }
     }
@@ -208,7 +219,7 @@ class RecorderUIManager: ObservableObject, RecorderPanelPresenting {
         case .notch:
             notchWindowManager?.destroyWindow()
             notchWindowManager = nil
-        case .mini:
+        case .mini, .hybrid:
             miniWindowManager?.destroyWindow()
             miniWindowManager = nil
         }
@@ -229,6 +240,12 @@ class RecorderUIManager: ObservableObject, RecorderPanelPresenting {
         }
         ShortcutDiagnostics.notice("recorder-toggle state=\(engine.recordingState) visible=\(isRecorderPanelVisible) modeID=\(modeId?.uuidString ?? "none") followUpAvailable=\(engine.assistantSession.canSendFollowUp)")
 
+        if VoiceMessages.simplifiedUI {
+            if engine.recordingState == .transcribing { recorderScreenSelection.reset(); showRecorderPanel() }
+            isRecorderPanelVisible = true
+            await engine.toggleRecord(modeId: modeId)
+            return
+        }
         if isRecorderPanelVisible {
             switch engine.recordingState {
             case .recording:
@@ -318,7 +335,7 @@ class RecorderUIManager: ObservableObject, RecorderPanelPresenting {
     func cancelRecording() async {
         guard let engine = engine else { return }
         await engine.cancelRecording()
-        await dismissRecorderPanel()
+        if !VoiceMessages.simplifiedUI { await dismissRecorderPanel() }
     }
 
     // MARK: - Notification Handling

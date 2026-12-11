@@ -203,6 +203,12 @@ struct HistoryView: View {
             .onDisappear {
                 isViewCurrentlyVisible = false
             }
+            .onChange(of: navigation.historyRequest, initial: true) { _, requested in
+                guard let id = requested else { return }
+                navigation.historyRequest = nil
+                let query = FetchDescriptor<Transcription>(predicate: #Predicate { $0.id == id })
+                if let row = try? modelContext.fetch(query).first { openDetail(row) }
+            }
             .onChange(of: navigation.historySettingsRequested, initial: true) { _, requested in
                 guard requested else { return }
                 navigation.historySettingsRequested = false
@@ -444,6 +450,7 @@ struct HistoryView: View {
     }
 
     private func performDeletion(for transcription: Transcription) {
+        guard transcription.transcriptionStatus != TranscriptionStatus.pending.rawValue else { return }
         if let url = transcription.availableHistoryAudioURL {
             do {
                 try FileManager.default.removeItem(at: url)

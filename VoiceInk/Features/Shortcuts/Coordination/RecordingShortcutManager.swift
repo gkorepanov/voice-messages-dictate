@@ -78,7 +78,7 @@ class RecordingShortcutManager: ObservableObject {
     }
 
     private static func canHandleShortcutAction(for recordingState: RecordingState) -> Bool {
-        recordingState != .transcribing && recordingState != .enhancing && recordingState != .busy
+        (VoiceMessages.simplifiedUI || recordingState != .transcribing) && recordingState != .enhancing && recordingState != .busy
     }
 
     init(engine: VoiceInkEngine, recorderUIManager: RecorderUIManager) {
@@ -106,7 +106,7 @@ class RecordingShortcutManager: ObservableObject {
                 Self.canHandleShortcutAction(for: engine.recordingState)
             },
             isRecorderVisible: {
-                recorderUIManager.isRecorderPanelVisible
+                recorderUIManager.isRecorderPanelVisible && (!VoiceMessages.simplifiedUI || engine.recordingState != .transcribing)
             },
             recordingState: {
                 engine.recordingState
@@ -267,7 +267,7 @@ class RecordingShortcutManager: ObservableObject {
         case .pasteLastEnhancement:
             LastTranscriptionService.pasteLastEnhancement(from: engine.modelContext)
         case .retryLastTranscription:
-            LastTranscriptionService.retryLastTranscription(
+            LastTranscriptionService.retryLastTranscription(engine: engine,
                 from: engine.modelContext,
                 transcriptionModelManager: engine.transcriptionModelManager,
                 serviceRegistry: engine.serviceRegistry,
@@ -679,6 +679,6 @@ final class RecordingShortcutModeHandler {
     }
 
     private var canCurrentShortcutPressCancelAccidentalStart: Bool {
-        !isRecorderVisible() && recordingState() == .idle
+        !isRecorderVisible() && (recordingState() == .idle || recordingState() == .transcribing)
     }
 }
