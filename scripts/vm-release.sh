@@ -3,7 +3,8 @@
 # Usage: NOTARY_PROFILE=voice-messages-dictate ./scripts/vm-release.sh 1.1
 # Signs with the keychain's Developer ID (see vm-build.sh); notarization runs only when NOTARY_PROFILE is set
 # (a notarytool keychain profile for team 8Q3CXLX3N4). The Sparkle EdDSA private key is in the login
-# keychain under account "voice-messages-dictate" (export a backup with generate_keys -x).
+# keychain under account "voice-messages-dictate" (export a backup with generate_keys -x); SPARKLE_KEY_FILE
+# signs with such an exported key instead, without a keychain prompt for sign_update.
 set -euo pipefail
 cd "${0:A:h}/.."
 
@@ -25,7 +26,7 @@ gh release create "v$version" "$zip" --target main --title "Voice Messages Dicta
 VERSION=$version BUILD=$build \
 MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$app/Contents/Info.plist") \
 URL="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v$version/${zip:t}" \
-SIGNATURE=$(.local-build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update --account voice-messages-dictate "$zip") \
+SIGNATURE=$(.local-build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update --account voice-messages-dictate ${SPARKLE_KEY_FILE:+--ed-key-file "$SPARKLE_KEY_FILE"} "$zip") \
 python3 - <<'PY'
 import os, email.utils
 e = os.environ
@@ -44,5 +45,5 @@ open('appcast.xml', 'w').write(s.replace(marker, marker + item, 1))
 PY
 
 git add appcast.xml
-git commit -m "Release $version"
+git commit -m "Release $version" ${COMMIT_TRAILER:+-m "$COMMIT_TRAILER"}
 git push origin main
