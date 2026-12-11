@@ -9,6 +9,8 @@ set -euo pipefail
 cd "${0:A:h}/.."
 
 version=$1
+# Explicit: with an "upstream" remote, gh would pick VoiceInk's repository.
+repo=gkorepanov/voice-messages-dictate
 build=$(git rev-list --count HEAD)
 app=".local-build/Build/Products/Release/Voice Messages Dictate.app"
 zip=".local-build/VoiceMessagesDictate-$version.zip"
@@ -21,11 +23,11 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
     ditto -c -k --keepParent "$app" "$zip"
 fi
 
-gh release create "v$version" "$zip" --target main --title "Voice Messages Dictate $version" --generate-notes
+gh release create "v$version" "$zip" --repo "$repo" --target main --title "Voice Messages Dictate $version" --generate-notes
 
 VERSION=$version BUILD=$build \
 MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$app/Contents/Info.plist") \
-URL="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v$version/${zip:t}" \
+URL="https://github.com/$repo/releases/download/v$version/${zip:t}" \
 SIGNATURE=$(.local-build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update --account voice-messages-dictate ${SPARKLE_KEY_FILE:+--ed-key-file "$SPARKLE_KEY_FILE"} "$zip") \
 python3 - <<'PY'
 import os, email.utils
