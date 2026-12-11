@@ -1,5 +1,4 @@
 import AVFoundation
-import Charts
 import SwiftData
 import SwiftUI
 
@@ -48,7 +47,8 @@ struct DictationRetryButtons: View {
 struct DictationHome: View {
     @EnvironmentObject private var shortcuts: RecordingShortcutManager
     @EnvironmentObject private var navigation: MainWindowNavigation
-    @Environment(\.colorScheme) private var scheme
+    @State private var editingShortcut = false
+    @State private var shortcut = ShortcutStore.shortcut(for: .primaryRecording)
     @ObservedObject private var account = VoiceMessagesAccount.shared
     @ObservedObject private var devices = AudioDeviceManager.shared
     @Query private var recent: [Transcription]
@@ -65,28 +65,18 @@ struct DictationHome: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 12) {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 54, height: 54)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(dictateText("Dictation shortcut", "Хоткей диктовки")).font(.title2.weight(.semibold))
-                        Text(hint).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer()
-                    ShortcutRecorder(action: .primaryRecording) {
-                        shortcuts.primaryRecordingShortcut = .custom
-                        shortcuts.updateShortcutStatus()
-                    }
-                }
-                if microphone != .authorized || !accessibility { permissions }
-                card { controls }
-                card { lastRecording }
-                card { DictationChart(rows: recent) }
-            }.frame(maxWidth: 820).padding(22).frame(maxWidth: .infinity)
+        DictationPage {
+            header
+            if microphone != .authorized || !accessibility {
+                permissions.buttonStyle(DictationButton())
+            }
+            DictationCard { controls }
+            DictationCard { lastRecording }
+            DictationCard { DictationChart(rows: recent) }
         }
-        .background(LinearGradient(colors: [Color.cyan.opacity(0.08), Color.blue.opacity(0.025), Color.blue.opacity(0.07)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+        .onReceive(NotificationCenter.default.publisher(for: ShortcutStore.shortcutDidChange)) { _ in
+            shortcut = ShortcutStore.shortcut(for: .primaryRecording)
+        }
         .task { await account.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             microphone = AVCaptureDevice.authorizationStatus(for: .audio)
@@ -94,21 +84,51 @@ struct DictationHome: View {
         }
     }
 
-    private var hint: String {
-        switch shortcuts.primaryRecordingShortcutMode {
-        case .toggle: dictateText("Press to start, press again to finish.", "Нажмите для начала и ещё раз для остановки.")
-        case .pushToTalk: dictateText("Hold while you speak.", "Удерживайте, пока говорите.")
-        case .hybrid: dictateText("Hold to speak, or tap to start and stop.", "Удерживайте, пока говорите, или нажимайте для старта и остановки.")
-        case .doubleTap: dictateText("Double-tap to dictate.", "Нажмите дважды для диктовки.")
+    private var header: some View {
+        Button { editingShortcut = true } label: {
+            HStack(spacing: 10) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 50, height: 50)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(instruction.title).font(.system(size: 19, weight: .semibold))
+                    Text(instruction.hint).font(.system(size: 13)).foregroundStyle(DictationPalette.secondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(dictateText("Change shortcut", "Изменить хоткей"))
+        .popover(isPresented: $editingShortcut) {
+            HStack {
+                Text(dictateText("Dictation shortcut", "Хоткей диктовки"))
+                ShortcutRecorder(action: .primaryRecording) {
+                    shortcuts.primaryRecordingShortcut = .custom
+                    shortcuts.updateShortcutStatus()
+                    editingShortcut = false
+                }
+            }.padding()
         }
     }
 
-    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12, content: content)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(17)
-            .background(.white.opacity(scheme == .dark ? 0.07 : 0.88), in: RoundedRectangle(cornerRadius: 17))
-            .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(scheme == .dark ? 0.08 : 0.9)))
-            .shadow(color: .blue.opacity(0.04), radius: 6, y: 3)
+    private var instruction: (title: String, hint: String) {
+        guard shortcuts.primaryRecordingShortcut == .custom, let key = shortcut?.displayString else {
+            return (dictateText("Set a dictation shortcut", "Назначьте хоткей диктовки"),
+                    dictateText("Click here to choose your keys.", "Нажмите здесь, чтобы выбрать сочетание клавиш."))
+        }
+        let ru = key.replacingOccurrences(of: "Right ", with: "правый ").replacingOccurrences(of: "Left ", with: "левый ")
+        let hold = dictateText("Hold \(key) to speak", "Удерживайте \(ru) и говорите")
+        switch shortcuts.primaryRecordingShortcutMode {
+        case .toggle:
+            return (dictateText("Press \(key) to dictate", "Нажмите \(ru) и говорите"),
+                    dictateText("Press again to stop.", "Нажмите ещё раз для остановки."))
+        case .pushToTalk:
+            return (hold, dictateText("Release to stop.", "Отпустите для остановки."))
+        case .hybrid:
+            return (hold, dictateText("Or tap once to start and again to stop.", "Или нажмите один раз для начала и ещё раз для остановки"))
+        case .doubleTap:
+            return (dictateText("Double-tap \(key) to dictate", "Нажмите \(ru) дважды и говорите"),
+                    dictateText("Tap once to stop.", "Нажмите один раз для остановки."))
+        }
     }
 
     private var permissions: some View {
@@ -129,10 +149,14 @@ struct DictationHome: View {
     }
 
     @ViewBuilder private var controls: some View {
-        HStack(spacing: 10) {
-            Picker("Model", selection: $account.model) {
-                ForEach(VoiceMessagesModel.allCases) { mode in Text(mode.rawValue.capitalized).tag(mode) }
-            }.labelsHidden().fixedSize()
+        HStack(spacing: 12) {
+            Menu {
+                Picker("Model", selection: $account.model) {
+                    ForEach(VoiceMessagesModel.allCases) { mode in Text(mode.rawValue.capitalized).tag(mode) }
+                }.pickerStyle(.inline)
+            } label: {
+                selection(account.model.rawValue.capitalized)
+            }.fixedSize()
             let active = devices.getCurrentDevice()
             Menu {
                 Button(dictateText("System default", "Системный")) { devices.selectInputMode(.systemDefault) }
@@ -141,53 +165,82 @@ struct DictationHome: View {
                     Button(device.name) { devices.selectDeviceAndSwitchToCustomMode(id: device.id) }
                 }
             } label: {
-                Label(devices.availableDevices.first { $0.id == active }?.name ?? dictateText("Microphone", "Микрофон"), systemImage: "mic")
-                    .lineLimit(1)
-            }.frame(maxWidth: 280)
-            Spacer()
-            Button("Top Up") { VoiceMessagesAccount.openBot(VoiceMessages.topUpURL) }.buttonStyle(.link)
+                selection(devices.availableDevices.first { $0.id == active }?.name ?? dictateText("Microphone", "Микрофон"))
+            }
+            Spacer(minLength: 0)
+            Button { VoiceMessagesAccount.openBot(VoiceMessages.topUpURL) } label: {
+                HStack(spacing: 4) {
+                    Text(dictateText("Top Up", "Пополнить"))
+                    Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
+                }
+            }.buttonStyle(DictationButton(filled: false)).fixedSize()
         }
+        .menuStyle(.button).menuIndicator(.hidden).buttonStyle(DictationButton())
+
         if let balance = account.balance {
             let factor = account.model == .smart ? (balance.smartMultiplier ?? 6) : 1
-            HStack {
-                Text(dictateText("Dictation left · ", "Осталось для диктовки · ") + VoiceMessagesAccount.Balance.minutes(balance.totalMinutes / factor))
-                if factor != 1 { Text("Smart ×\(factor.formatted())").foregroundStyle(.secondary) }
-                Spacer()
-                Button { Task { await account.refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).help("Refresh")
+            let amount = VoiceMessagesAccount.Balance.minutes(balance.totalMinutes / factor)
+            HStack(spacing: 12) {
+                Text(dictateText("About \(amount) of dictation left", "Осталось около \(amount) диктовки"))
+                if factor != 1 {
+                    Text(dictateText("Smart · ×\(factor.formatted()) usage", "Smart · расход ×\(factor.formatted())"))
+                        .font(.system(size: 13)).foregroundStyle(DictationPalette.secondary)
+                }
             }
-        } else {
+        } else if account.apiKey.isEmpty || account.keyStatus == .invalid {
             Button(dictateText("Connect Telegram", "Подключить Telegram")) { navigation.navigate(to: .voiceMessages) }
-                .buttonStyle(VoiceMessagesButtonStyle(large: false))
+                .buttonStyle(DictationButton())
+        } else {
+            VoiceMessagesKeyStatus()
+        }
+    }
+
+    private func selection(_ name: String) -> some View {
+        HStack(spacing: 12) {
+            ViewThatFits(in: .horizontal) {
+                Text(name).fixedSize()
+                Text(name.replacingOccurrences(of: "Микрофон ", with: "").replacingOccurrences(of: " Microphone", with: ""))
+                    .lineLimit(1).truncationMode(.tail)
+            }.help(name)
+            Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
         }
     }
 
     @ViewBuilder private var lastRecording: some View {
-        HStack {
-            Text(dictateText("Last dictation", "Последняя диктовка")).font(.headline)
-            if let row = latest.first { Text(row.timestamp, style: .time).foregroundStyle(.secondary) }
+        HStack(spacing: 12) {
+            Text(dictateText("Last dictation", "Последняя диктовка")).fontWeight(.semibold)
+            if let row = latest.first {
+                Text(row.timestamp, style: .time).font(.system(size: 13)).foregroundStyle(DictationPalette.secondary)
+            }
             Spacer()
-            Button("History") { navigation.navigate(to: .history) }.buttonStyle(.link)
+            Button { navigation.navigate(to: .history) } label: {
+                HStack(spacing: 5) {
+                    Text(dictateText("History", "История"))
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                }
+            }.buttonStyle(DictationButton(filled: false))
         }
         if let row = latest.first {
             let success = row.transcriptionStatus == TranscriptionStatus.completed.rawValue
             let placeholder = row.transcriptionStatus == TranscriptionStatus.failed.rawValue
                 ? dictateText("Open the recording to try again.", "Откройте запись для повтора.") : row.historyRowLines.original
-            Text(row.text.isEmpty ? placeholder : row.text)
-                .lineLimit(4).lineSpacing(3).textSelection(.enabled)
+            Text(row.text.isEmpty ? placeholder : row.text.trimmingCharacters(in: .newlines))
+                .lineLimit(4).lineSpacing(5).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             HStack {
                 if success {
-                    Button("Copy") {
+                    Button(dictateText("Copy", "Скопировать")) {
                         if ClipboardManager.copyToClipboard(row.text) {
                             NotificationManager.shared.showNotification(title: String(localized: "Copied to clipboard"), type: .copied)
                         }
-                    }
+                    }.buttonStyle(DictationButton())
                 }
                 Spacer()
-                Button(dictateText("Open recording", "Открыть запись")) { HistoryNavigator.open(row.id) }.buttonStyle(.link)
+                Button(dictateText("Open recording", "Открыть запись")) { HistoryNavigator.open(row.id) }
+                    .buttonStyle(DictationButton(filled: false))
             }
         } else {
-            Text(dictateText("Your first dictation will appear here.", "Здесь появится ваша первая диктовка.")).foregroundStyle(.secondary)
+            Text(dictateText("Your first dictation will appear here.", "Здесь появится ваша первая диктовка."))
+                .foregroundStyle(DictationPalette.secondary)
         }
     }
 }
@@ -195,32 +248,46 @@ struct DictationHome: View {
 private struct DictationChart: View {
     let rows: [Transcription]
 
+    private func duration(_ seconds: Double) -> String {
+        let minutes = Int(seconds / 60)
+        if minutes == 0 { return "\(Int(seconds))" + dictateText(" sec", " с") }
+        let hours = minutes / 60
+        let prefix = hours > 0 ? "\(hours)" + dictateText(" hr ", " ч ") : ""
+        return prefix + "\(minutes % 60)" + dictateText(" min", " мин")
+    }
+
     var body: some View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
         let days = (-13...0).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
         let grouped = Dictionary(grouping: rows.filter { $0.transcriptionStatus != TranscriptionStatus.silence.rawValue }) { calendar.startOfDay(for: $0.timestamp) }
-        let minutes = days.map { (grouped[$0] ?? []).reduce(0) { $0 + $1.duration } / 60 }
-        let total = minutes.reduce(0, +).formatted(.number.precision(.fractionLength(0...1)))
+        let totals = days.map { (grouped[$0] ?? []).reduce(0) { $0 + $1.duration } }
+        let total = duration(totals.reduce(0, +))
+        let peak = max(1, totals.max() ?? 0)
         HStack {
-            Text(dictateText("You dictated \(total) min", "Вы надиктовали \(total) мин")).font(.title2.weight(.semibold))
+            Text(dictateText("You dictated \(total)", "Вы надиктовали \(total)")).font(.system(size: 19, weight: .semibold))
             Spacer()
-            Text(dictateText("Last 14 days", "За 14 дней")).foregroundStyle(.secondary)
+            Text(dictateText("Last 14 days", "За 14 дней")).foregroundStyle(DictationPalette.blue).fontWeight(.medium)
         }
-        Chart(days.indices, id: \.self) { i in
-            BarMark(x: .value("Day", days[i], unit: .day), y: .value("Minutes", minutes[i]))
-                .cornerRadius(5)
-                .foregroundStyle(LinearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom))
-                .accessibilityLabel(days[i].formatted(date: .abbreviated, time: .omitted))
-                .accessibilityValue(String(format: "%.1f", minutes[i]) + dictateText(" min", " мин"))
-        }
-        .chartXAxis(.hidden)
-        .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
-        .frame(height: 76)
+        HStack(alignment: .bottom, spacing: 8) {
+            ForEach(days.indices, id: \.self) { i in
+                let label = days[i].formatted(.dateTime.day().month(.wide)) + " · " + duration(totals[i])
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(LinearGradient(colors: [Color(red: 0.45, green: 0.79, blue: 1), Color(red: 0.12, green: 0.61, blue: 0.91)],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(height: max(4, 56 * totals[i] / peak))
+                        .opacity(totals[i] > 0 ? 1 : 0)
+                }
+                .contentShape(Rectangle()).help(label)
+                .accessibilityElement(children: .ignore).accessibilityLabel(label)
+            }
+        }.frame(height: 56)
         HStack {
-            Text(days[0], format: .dateTime.day().month())
+            Text(days[0], format: .dateTime.day().month(.wide))
             Spacer()
-            Text("Today")
-        }.font(.caption).foregroundStyle(.secondary)
+            Text(dictateText("Today", "Сегодня"))
+        }.font(.system(size: 12)).foregroundStyle(DictationPalette.secondary)
     }
 }

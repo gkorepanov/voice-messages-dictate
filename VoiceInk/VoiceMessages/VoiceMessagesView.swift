@@ -5,22 +5,51 @@ import SwiftUI
 struct VoiceMessagesView: View {
     @ObservedObject private var account = VoiceMessagesAccount.shared
 
+    @State private var refreshing = false
+    @State private var updated: Date?
+
     var body: some View {
-        SettingsPage(title: "Voice Messages") {
-            SettingsSection("Key") {
+        DictationPage {
+            Text("Voice Messages").font(.system(size: 21, weight: .semibold))
+            DictationCard {
+                Text("Telegram").font(.headline)
                 TelegramConnectView()
             }
-
-            SettingsSection("Model") {
-                VoiceMessagesModelPicker()
-            }
-
-            SettingsSection("Balance") {
+            DictationCard {
+                Text("Balance").font(.headline)
                 VoiceMessagesBalanceRows()
-            } accessory: {
-                Button("Refresh") { Task { await account.refresh() } }
-                    .disabled(account.apiKey.isEmpty)
-                Button("Top Up in Telegram") { VoiceMessagesAccount.openBot(VoiceMessages.topUpURL) }
+                HStack(spacing: 10) {
+                    Button { VoiceMessagesAccount.openBot(VoiceMessages.topUpURL) } label: {
+                        HStack(spacing: 5) {
+                            Text("Top Up in Telegram")
+                            Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
+                        }
+                    }
+                    if !account.apiKey.isEmpty {
+                        Button {
+                            Task {
+                                refreshing = true
+                                await account.refresh()
+                                updated = account.keyStatus == .valid ? .now : nil
+                                refreshing = false
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if refreshing { ProgressView().controlSize(.small) }
+                                else { Image(systemName: "arrow.clockwise") }
+                                Text("Refresh")
+                            }
+                        }.disabled(refreshing)
+                        if let updated, !refreshing, account.keyStatus == .valid {
+                            Text(updated, format: .dateTime.hour().minute().second())
+                                .font(.callout).foregroundStyle(DictationPalette.secondary)
+                        }
+                    }
+                }.buttonStyle(DictationButton())
+            }
+            DictationCard {
+                Text("Model").font(.headline)
+                VoiceMessagesModelPicker()
             }
         }
         .task { await account.refresh() }
@@ -33,21 +62,22 @@ struct VoiceMessagesKeyField: View {
     @State private var draft = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                SecureField("vm_…", text: $draft)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.body.monospaced())
-                    .onSubmit(save)
-                Button("Paste") {
-                    draft = NSPasteboard.general.string(forType: .string) ?? ""
-                    save()
-                }
-                Button("Save", action: save)
-                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines) == account.apiKey)
+        HStack(spacing: 8) {
+            SecureField("vm_…", text: $draft)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+                .background(DictationPalette.canvas, in: RoundedRectangle(cornerRadius: 9))
+                .font(.body.monospaced())
+                .onSubmit(save)
+            Button("Paste") {
+                draft = NSPasteboard.general.string(forType: .string) ?? ""
+                save()
             }
-            VoiceMessagesKeyStatus()
+            Button("Save", action: save)
+                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines) == account.apiKey)
         }
+        .buttonStyle(DictationButton())
         .padding(.vertical, 4)
         .onAppear { draft = account.apiKey }
         .onChange(of: account.apiKey) { _, key in draft = key }
@@ -81,8 +111,8 @@ struct VoiceMessagesKeyStatus: View {
                 Text("Paste the key from @my_voice_messages_bot.")
             }
         }
-        .font(.subheadline)
-        .foregroundStyle(AppTheme.Text.secondary)
+        .font(.system(size: 14))
+        .foregroundStyle(DictationPalette.secondary)
     }
 }
 
@@ -99,10 +129,10 @@ struct VoiceMessagesModelPicker: View {
                         .foregroundStyle(account.model == model ? AppTheme.Accent.primary : AppTheme.Text.secondary)
                         .font(.body)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.title).font(.body.weight(.semibold))
+                        Text(model.rawValue.capitalized).font(.system(size: 14, weight: .semibold))
                         Text(model.summary)
-                            .font(.subheadline)
-                            .foregroundStyle(AppTheme.Text.secondary)
+                            .font(.system(size: 13))
+                            .foregroundStyle(DictationPalette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)

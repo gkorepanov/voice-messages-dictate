@@ -44,15 +44,14 @@ struct MenuBarView: View {
 
     private var completedOnboardingMenu: some View {
         Group {
-            Button("Toggle Recorder") {
-                recorderUIManager.handleToggleRecorderPanelNotification()
-            }
-
-            Divider()
-
             if VoiceMessages.simplifiedUI {
                 voiceMessagesMenu
             } else {
+                Button("Toggle Recorder") {
+                    recorderUIManager.handleToggleRecorderPanelNotification()
+                }
+
+                Divider()
                 Menu {
                     ForEach(modeManager.enabledConfigurations) { config in
                         Button {
@@ -115,13 +114,15 @@ struct MenuBarView: View {
 
             Divider()
 
-            Button("Retry Last Transcription") {
-                LastTranscriptionService.retryLastTranscription(engine: engine,
-                    from: engine.modelContext,
-                    transcriptionModelManager: transcriptionModelManager,
-                    serviceRegistry: engine.serviceRegistry,
-                    enhancementService: enhancementService
-                )
+            if !VoiceMessages.simplifiedUI {
+                Button("Retry Last Transcription") {
+                    LastTranscriptionService.retryLastTranscription(engine: engine,
+                        from: engine.modelContext,
+                        transcriptionModelManager: transcriptionModelManager,
+                        serviceRegistry: engine.serviceRegistry,
+                        enhancementService: enhancementService
+                    )
+                }
             }
 
             Button("Copy Last Transcription") {
@@ -134,15 +135,17 @@ struct MenuBarView: View {
             }
             .keyboardShortcut("h", modifiers: [.command, .shift])
 
-            Button(menuBarManager.isMenuBarOnly ? "Show Dock Icon" : "Hide Dock Icon") {
-                let shouldShowMainWindow = menuBarManager.isMenuBarOnly
-                menuBarManager.toggleMenuBarOnly()
+            if !VoiceMessages.simplifiedUI {
+                Button(menuBarManager.isMenuBarOnly ? "Show Dock Icon" : "Hide Dock Icon") {
+                    let shouldShowMainWindow = menuBarManager.isMenuBarOnly
+                    menuBarManager.toggleMenuBarOnly()
 
-                if shouldShowMainWindow {
-                    showMainWindow()
+                    if shouldShowMainWindow {
+                        showMainWindow()
+                    }
                 }
+                .keyboardShortcut("d", modifiers: [.command, .shift])
             }
-            .keyboardShortcut("d", modifiers: [.command, .shift])
 
             Toggle(
                 "Launch at Login",
@@ -160,10 +163,12 @@ struct MenuBarView: View {
             }
             .keyboardShortcut(",", modifiers: .command)
 
-            Button("Check for Updates") {
-                updaterViewModel.checkForUpdates()
+            if !VoiceMessages.simplifiedUI {
+                Button("Check for Updates") {
+                    updaterViewModel.checkForUpdates()
+                }
+                .disabled(!updaterViewModel.canCheckForUpdates)
             }
-            .disabled(!updaterViewModel.canCheckForUpdates)
 
             Button("Quit VoiceInk") {
                 NSApplication.shared.terminate(nil)
@@ -173,7 +178,10 @@ struct MenuBarView: View {
 
     private var voiceMessagesMenu: some View {
         Group {
-            Text(voiceMessages.balance?.summary ?? VoiceMessages.appName)
+            let minutes = voiceMessages.balance.map { VoiceMessagesAccount.Balance.minutes($0.totalMinutes) + "  ·  " } ?? ""
+            Button(minutes + dictateText("Top Up ↗", "Пополнить ↗")) {
+                VoiceMessagesAccount.openBot(VoiceMessages.topUpURL)
+            }
 
             Picker(selection: $voiceMessages.model) {
                 ForEach(VoiceMessagesModel.allCases) { model in
@@ -181,10 +189,6 @@ struct MenuBarView: View {
                 }
             } label: {
                 Label("Model", systemImage: "waveform")
-            }
-
-            Button("Top Up Minutes…") {
-                VoiceMessagesAccount.openBot(VoiceMessages.topUpURL)
             }
         }
     }

@@ -13,7 +13,8 @@ for (const soft of [true, false]) for (const release of [0, 1]) {
   const words = [0x46464952, data.length - 8, 0x45564157, 0x20746d66, 16, 0x10001, 48000, 96000, 0x100002, 0x61746164, data.length - 44]
   words.forEach((v, i) => data.writeUInt32LE(v, 4*i))
   // SoundPlaybackEngine applies 0.3 to built-in sounds.
-  samples.forEach((v, i) => data.writeInt16LE(Math.round(v * 32767 / 0.3), 44+2*i))
+  const gain = (soft ? 4 : 1) / 0.3
+  samples.forEach((v, i) => data.writeInt16LE(Math.round(v * 32767 * gain), 44+2*i))
   const name = (soft ? 'soft' : 'key') + (release ? 'Stop' : 'Start')
   writeFileSync('VoiceInk/Resources/Sounds/' + name + '.wav', data)
 }

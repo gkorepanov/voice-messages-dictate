@@ -9,11 +9,19 @@ final class DictationHUD: NSPanel {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         backgroundColor = .clear
         isOpaque = false
-        hasShadow = true
+        hasShadow = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 3)
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+    }
+
+    static let height: CGFloat = 44
+    static let bottomInset: CGFloat = 24
+    static weak var current: DictationHUD?
+
+    static func leftEdge(for width: CGFloat, on screen: NSScreen) -> CGFloat {
+        (screen.frame.midX - width / 2).rounded()
     }
 
     func present(_ engine: VoiceInkEngine, screen: NSScreen, style: RecorderPanelStyle) {
@@ -23,11 +31,22 @@ final class DictationHUD: NSPanel {
         if top && notch, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             gap = right.minX - left.maxX + 16
         }
-        let view = NSHostingView(rootView: RecordingPill(engine: engine, top: top, gap: gap))
+        Self.current = self
+        let pill = RecordingPill(engine: engine, top: top, gap: gap)
+            .fixedSize()
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { [weak self] width in
+                guard let self, isVisible, width != self.frame.width, let screen = self.screen else { return }
+                var resized = self.frame
+                resized.size.width = width
+                resized.origin.x = Self.leftEdge(for: width, on: screen)
+                setFrame(resized, display: true)
+            }
+        let view = NSHostingView(rootView: pill)
         let size = view.fittingSize
+        view.sizingOptions = []
         contentView = view
-        let y = top ? screen.frame.maxY - size.height : screen.visibleFrame.minY + 24
-        let frame = NSRect(x: (screen.frame.midX - size.width / 2).rounded(), y: y, width: size.width, height: size.height)
+        let y = top ? screen.frame.maxY - size.height : screen.visibleFrame.minY + Self.bottomInset - RecordingPill.shadowInset
+        let frame = NSRect(x: Self.leftEdge(for: size.width, on: screen), y: y, width: size.width, height: size.height)
         let animate = !isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         setFrame(animate ? frame.offsetBy(dx: 0, dy: top ? 10 : -8) : frame, display: true)
         alphaValue = animate ? 0 : 1
@@ -51,79 +70,108 @@ private struct RecordingPill: View {
     @State private var seconds = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var waiting: Bool { engine.recordingState != .recording }
-    private var ink: Color { top ? .white : Color(red: 0.08, green: 0.16, blue: 0.23) }
+    static let shadowInset: CGFloat = 12
+    @State private var hovering = false
+    private var waiting: Bool { engine.recordingState != .recording && engine.recordingState != .starting }
 
     var body: some View {
-        HStack(spacing: top ? 12 : 14) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 34, height: 34)
-            Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
-                .font(.system(size: 14, weight: .semibold, design: .rounded)).monospacedDigit()
-                .frame(minWidth: 48)
-                .padding(.leading, gap > 0 ? 8 : 0)
-                .padding(.trailing, gap > 0 ? 48 : 0)
-            if gap > 0 { Color.clear.frame(width: gap, height: 1) }
-            Group {
-                if waiting {
-                    HStack(spacing: 6) {
-                        ProgressView().controlSize(.small)
-                        Text(engine.recordingState == .transcribing
-                            ? dictateText("Transcribing", "Распознаём") : dictateText("One moment", "Секунду"))
-                            .font(.system(size: 12, weight: .medium))
-                    }
-                } else {
-                    HStack(spacing: 2.5) {
-                        ForEach(0..<(top ? 17 : 21), id: \.self) { i in
-                            Capsule()
-                                .fill(LinearGradient(colors: top ? [.white, .white] :
-                                    [Color(red: 0.27, green: 0.77, blue: 1), Color(red: 0.04, green: 0.55, blue: 0.92)],
-                                    startPoint: .top, endPoint: .bottom))
-                                .frame(width: 2.6, height: 3 + power[i] * (top ? 19 : 23))
-                        }
-                    }
-                    .offset(y: top ? 1 : 0)
-                    .animation(reduceMotion ? nil : .linear(duration: 0.065), value: power)
-                }
-            }.frame(width: 108, height: 28)
-            Button {
-                Task {
-                    if waiting { await engine.cancelRecording() }
-                    else { await engine.toggleRecord() }
-                }
-            } label: {
-                ZStack {
-                    Circle().fill(top ? .white.opacity(0.15) : Color.pink.opacity(0.09))
-                    if waiting { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
-                    else { RoundedRectangle(cornerRadius: 2.7).frame(width: 10, height: 10) }
-                }
-                .foregroundStyle(top ? .white : Color(red: 0.95, green: 0.29, blue: 0.34))
-                .frame(width: 30, height: 30).contentShape(Circle())
-            }.buttonStyle(.plain)
-            .accessibilityLabel(waiting ? Text("Cancel") : Text("Stop"))
+        HStack(spacing: top ? 12 : (waiting ? 7 : 10)) {
+            let iconSize: CGFloat = top ? 34 : 28
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: iconSize, height: iconSize)
+            if top {
+                timer.padding(.leading, gap > 0 ? 8 : 0).padding(.trailing, gap > 0 ? 48 : 0)
+                if gap > 0 { Color.clear.frame(width: gap, height: 1) }
+            }
+            if waiting {
+                Text(dictateText("Transcribing…", "Распознаём…"))
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(minWidth: top ? 108 : nil)
+            } else {
+                waveform
+                if !top { timer }
+            }
+            action
         }
-        .foregroundStyle(ink)
-        .padding(.leading, top ? 27 : 10).padding(.trailing, top ? 27 : 13)
-        .frame(height: top ? 47 : 52)
+        .foregroundStyle(top ? .white : Color(red: 0.08, green: 0.16, blue: 0.23))
+        .padding(.leading, top ? 27 : 10)
+        .padding(.trailing, top ? 27 : 9)
+        .frame(height: top ? 47 : DictationHUD.height)
         .background {
             if top {
                 UnevenRoundedRectangle(bottomLeadingRadius: 19, bottomTrailingRadius: 19).fill(.black)
             } else {
-                Capsule().fill(.ultraThinMaterial)
-                    .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.96),
-                        Color(red: 0.95, green: 0.98, blue: 1).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.94), lineWidth: 1))
+                let outline = RoundedRectangle(cornerRadius: DictationHUD.height / 2, style: .circular)
+                outline.fill(LinearGradient(colors: [.white, Color(red: 0.93, green: 0.975, blue: 1)],
+                                            startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .padding(1)
+                    .background(.white, in: outline)
+                    .shadow(color: Color(red: 0.08, green: 0.25, blue: 0.40).opacity(0.20), radius: 5, y: 3)
             }
         }
+        .padding(top ? 0 : Self.shadowInset)
         .environment(\.colorScheme, top ? .dark : .light)
         .task(id: engine.recordingState) {
-            guard !waiting else { return }
+            guard engine.recordingState == .recording else { return }
             power = Array(repeating: 0, count: 21)
             while !Task.isCancelled {
                 seconds = (engine.recorder.recorder?.sampleCount ?? 0) / 16000
+                let meter = engine.recorder.audioMeterSnapshot()
                 power.removeFirst()
-                power.append(min(1, max(0, engine.recorder.audioMeterSnapshot().averagePower)))
+                power.append(min(1, max(0, 1.65 * meter.averagePower + 0.45 * meter.peakPower - 0.09)))
                 try? await Task.sleep(for: .milliseconds(reduceMotion ? 180 : 65))
             }
         }
+    }
+
+    private var timer: some View {
+        Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
+            .font(.system(size: top ? 14 : 13, weight: .semibold, design: .rounded)).monospacedDigit()
+            .frame(minWidth: top ? 48 : 38)
+    }
+
+    private var waveform: some View {
+        HStack(spacing: top ? 2.5 : 2) {
+            ForEach(top ? 4..<21 : 0..<21, id: \.self) { i in
+                let taper = top ? 1.0 : 1 - 0.8 * pow(Double(i - 10) / 10, 2)
+                Capsule()
+                    .fill(LinearGradient(colors: top ? [.white, .white] :
+                        [Color(red: 0.27, green: 0.77, blue: 1), Color(red: 0.04, green: 0.55, blue: 0.92)],
+                        startPoint: .top, endPoint: .bottom))
+                    .frame(width: top ? 2.6 : 2.2, height: 2.4 + power[i] * taper * 19)
+            }
+        }
+        .frame(width: top ? 108 : 87, height: 24)
+        .offset(y: top ? 1 : 0)
+        .animation(reduceMotion ? nil : .linear(duration: 0.065), value: power)
+    }
+
+    private var action: some View {
+        Button {
+            Task {
+                if waiting { await engine.cancelRecording() }
+                else if engine.recordingState == .recording { await engine.toggleRecord() }
+            }
+        } label: {
+            ZStack {
+                if waiting && !top && !hovering {
+                    TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { tick in
+                        Circle().trim(from: 0, to: 0.77)
+                            .stroke(Color(red: 0.03, green: 0.56, blue: 0.92), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .rotationEffect(.degrees(reduceMotion ? -90 : tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360))
+                            .frame(width: 14, height: 14)
+                    }
+                } else {
+                    Circle().fill(top ? .white.opacity(0.15) : Color.pink.opacity(0.08))
+                    if waiting { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
+                    else { RoundedRectangle(cornerRadius: 2.5).frame(width: 9, height: 9) }
+                }
+            }
+            .foregroundStyle(top ? .white : Color(red: 0.95, green: 0.29, blue: 0.34))
+            .frame(width: top ? 30 : 26, height: top ? 30 : 26).contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(waiting ? Text("Cancel") : Text("Stop"))
+        .accessibilityLabel(waiting ? Text("Cancel") : Text("Stop"))
     }
 }

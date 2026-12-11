@@ -44,6 +44,8 @@ final class NotificationManager {
         generation += 1
         isHiding = false
         let size = Self.pillSize(for: item)
+        let hud = DictationHUD.current
+        let screen = hud?.isVisible == true ? hud?.screen : nil
 
         if let panel, panel.isVisible, presentation.item != nil, presentation.isShown {
             // Replace in place: the text cross-fades and the pill resizes.
@@ -51,7 +53,7 @@ final class NotificationManager {
                 presentation.item = item
                 presentation.countdown = countdown
             }
-            if let frame = Self.panelFrame(for: size, on: panel.screen ?? RecorderScreenResolver.resolve()) {
+            if let frame = Self.panelFrame(for: size, on: screen ?? panel.screen ?? RecorderScreenResolver.resolve()) {
                 NSAnimationContext.runAnimationGroup { context in
                     context.duration = 0.2
                     context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -59,7 +61,7 @@ final class NotificationManager {
                 }
             }
         } else {
-            guard let frame = Self.panelFrame(for: size, on: RecorderScreenResolver.resolve()) else {
+            guard let frame = Self.panelFrame(for: size, on: screen ?? RecorderScreenResolver.resolve()) else {
                 return item.id
             }
             let panel = self.panel ?? makePanel()
@@ -194,12 +196,12 @@ final class NotificationManager {
     private static func panelFrame(for pillSize: NSSize, on screen: NSScreen?) -> NSRect? {
         guard let screen else { return nil }
         let screenRect = screen.visibleFrame
-        let bottomPadding: CGFloat = 24
-        let componentHeight: CGFloat = 52
+        let bottomPadding = DictationHUD.bottomInset
+        let componentHeight: CGFloat = VoiceMessages.simplifiedUI ? DictationHUD.height : 52
         let notificationSpacing: CGFloat = 16
         let pillY = screenRect.minY + bottomPadding + componentHeight + notificationSpacing
         return NSRect(
-            x: screenRect.midX - pillSize.width / 2,
+            x: VoiceMessages.simplifiedUI ? DictationHUD.leftEdge(for: pillSize.width, on: screen) : screenRect.midX - pillSize.width / 2,
             y: pillY - slideDistance,
             width: pillSize.width,
             height: pillSize.height + slideDistance

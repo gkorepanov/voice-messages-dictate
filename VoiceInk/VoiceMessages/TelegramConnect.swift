@@ -83,9 +83,7 @@ struct TelegramConnectView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if account.keyStatus == .valid {
-                VoiceMessagesKeyStatus()
-            } else if flow != nil {
+            if flow != nil {
                 HStack {
                     if let code {
                         Text(code).font(.title2.monospacedDigit().weight(.semibold)).tracking(3)
@@ -93,16 +91,25 @@ struct TelegramConnectView: View {
                     } else { ProgressView().controlSize(.small) }
                     Button("Cancel", action: cancel)
                 }
-            } else {
+            } else if account.keyStatus != .valid && account.keyStatus != .checking {
                 Button(action: start) {
                     Label(dictateText("Connect Telegram", "Подключить Telegram"), systemImage: "paperplane.fill")
                 }.buttonStyle(VoiceMessagesButtonStyle())
                 if let message { Text(message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             }
             if flow == nil {
-                DisclosureGroup(dictateText("Enter a key manually", "Ввести ключ вручную"), isExpanded: $manual) {
+                if account.keyStatus != .missing || manual { VoiceMessagesKeyStatus() }
+                Button { manual.toggle() } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: manual ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .semibold))
+                        Text(account.keyStatus == .valid ? dictateText("Change key", "Изменить ключ") :
+                            dictateText("Enter a key manually", "Ввести ключ вручную"))
+                    }
+                }.buttonStyle(DictationButton(filled: false))
+                if manual {
                     VoiceMessagesKeyField()
                     Button("Get Key in Telegram") { VoiceMessagesAccount.openBot(VoiceMessages.getKeyURL) }
+                        .buttonStyle(DictationButton())
                 }
             }
         }
