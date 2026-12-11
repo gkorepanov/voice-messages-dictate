@@ -22,13 +22,16 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
     xcrun stapler staple "$app"
     ditto -c -k --keepParent "$app" "$zip"
 fi
+sign=(--account voice-messages-dictate)
+[[ -n "${SPARKLE_KEY_FILE:-}" ]] && sign=(--ed-key-file "$SPARKLE_KEY_FILE")
+signature=$(.local-build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update "${sign[@]}" "$zip")
 
 gh release create "v$version" "$zip" --repo "$repo" --target main --title "Voice Messages Dictate $version" --generate-notes
 
 VERSION=$version BUILD=$build \
 MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$app/Contents/Info.plist") \
 URL="https://github.com/$repo/releases/download/v$version/${zip:t}" \
-SIGNATURE=$(.local-build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update --account voice-messages-dictate ${SPARKLE_KEY_FILE:+--ed-key-file "$SPARKLE_KEY_FILE"} "$zip") \
+SIGNATURE=$signature \
 python3 - <<'PY'
 import os, email.utils
 e = os.environ
@@ -47,5 +50,7 @@ open('appcast.xml', 'w').write(s.replace(marker, marker + item, 1))
 PY
 
 git add appcast.xml
-git commit -m "Release $version" ${COMMIT_TRAILER:+-m "$COMMIT_TRAILER"}
+trailer=()
+[[ -n "${COMMIT_TRAILER:-}" ]] && trailer=(-m "$COMMIT_TRAILER")
+git commit -m "Release $version" "${trailer[@]}"
 git push origin main
