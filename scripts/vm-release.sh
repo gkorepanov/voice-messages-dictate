@@ -1,9 +1,9 @@
 #!/bin/zsh
 # Builds, signs and publishes a release: GitHub release asset + Sparkle appcast entry on main.
-# Usage: [SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=<notarytool profile>] ./scripts/vm-release.sh 1.1
-# Without SIGN_IDENTITY it signs with the self-signed identity (see vm-build.sh); notarization
-# needs a Developer ID and runs only when NOTARY_PROFILE is set. The Sparkle EdDSA private key is in the login
-# keychain under account "voice-messages-dictate" (export a backup with sign_update/generate_keys -x).
+# Usage: NOTARY_PROFILE=voice-messages-dictate ./scripts/vm-release.sh 1.1
+# Signs with the keychain's Developer ID (see vm-build.sh); notarization runs only when NOTARY_PROFILE is set
+# (a notarytool keychain profile for team 8Q3CXLX3N4). The Sparkle EdDSA private key is in the login
+# keychain under account "voice-messages-dictate" (export a backup with generate_keys -x).
 set -euo pipefail
 cd "${0:A:h}/.."
 
