@@ -11,7 +11,7 @@
 
 ## How to use
 
-1. Download the latest `VoiceMessagesDictate-*.zip` from [Releases](https://github.com/gkorepanov/voice-messages-dictate/releases), unzip it and move the app to Applications.
+1. Download the latest `VoiceMessagesDictate-*.dmg` from [Releases](https://github.com/gkorepanov/voice-messages-dictate/releases), open it and double-click the app: it copies itself to Applications and opens.
 2. Open the app and tap **Get Key in Telegram**. The bot opens Settings → API with your personal key. Paste it into the app.
 3. Allow the microphone and accessibility permissions.
 4. Hold **Right Option** while you speak, or press it once to start and again to stop.
@@ -45,7 +45,7 @@ Requires Xcode 26 on an Apple Silicon Mac.
 ```sh
 ./scripts/vm-build.sh       # app in .local-build/Build/Products/Release (signing: see the script header)
 ./scripts/vm-icons.sh       # re-render icons from design/*.svg (needs librsvg)
-./scripts/vm-release.sh 1.1 # signed release + appcast entry (see the script header)
+./scripts/vm-release.sh 1.2 # signed release + appcast entry (see the script header)
 ```
 
 The API runs on two servers: `ru-api.voicebot.avatarify.ai` (Russia) and `gl-api.voicebot.avatarify.ai` (everywhere else). Every balance check asks both and keeps the one that answers first; a dictation goes to that server and retries on the other one if it can't be reached or fails with 5xx. `VoiceMessagesAPIBaseURL` in user defaults pins one server or another one for testing:

@@ -1,6 +1,8 @@
 #!/bin/zsh
-# Builds, signs and publishes a release: GitHub release asset + Sparkle appcast entry on main.
-# Usage: NOTARY_PROFILE=voice-messages-dictate ./scripts/vm-release.sh 1.1
+# Builds, signs and publishes a release: a disk image as the GitHub release asset (installs itself on
+# double-click, see VoiceMessagesInstaller) and as the Sparkle update in the appcast entry on main.
+# Usage: NOTARY_PROFILE=voice-messages-dictate ./scripts/vm-release.sh 1.2
+# The image is built by dmgbuild (scripts/dmg/settings.py), fetched by uvx.
 # Signs with the keychain's Developer ID (see vm-build.sh); notarization runs only when NOTARY_PROFILE is set
 # (a notarytool keychain profile for team 8Q3CXLX3N4). The Sparkle EdDSA private key is in the login
 # keychain under account "voice-messages-dictate" (export a backup with generate_keys -x); SPARKLE_KEY_FILE
@@ -13,24 +15,25 @@ version=$1
 repo=gkorepanov/voice-messages-dictate
 build=$(git rev-list --count HEAD)
 app=".local-build/Build/Products/Release/Voice Messages Dictate.app"
-zip=".local-build/VoiceMessagesDictate-$version.zip"
+dmg=".local-build/VoiceMessagesDictate-$version.dmg"
 
 ./scripts/vm-build.sh MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build"
-ditto -c -k --keepParent "$app" "$zip"
+rm -f "$dmg"
+uvx dmgbuild -s scripts/dmg/settings.py -D app="$app" "Voice Messages Dictate" "$dmg"
+codesign --sign "$(codesign -dvv "$app" 2>&1 | sed -n 's/^Authority=//p' | head -1)" --timestamp "$dmg"
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then
-    xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" --wait
-    xcrun stapler staple "$app"
-    ditto -c -k --keepParent "$app" "$zip"
+    xcrun notarytool submit "$dmg" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun stapler staple "$dmg"
 fi
 sign=(--account voice-messages-dictate)
 [[ -n "${SPARKLE_KEY_FILE:-}" ]] && sign=(--ed-key-file "$SPARKLE_KEY_FILE")
-signature=$(.local-build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update "${sign[@]}" "$zip")
+signature=$(.local-build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update "${sign[@]}" "$dmg")
 
-gh release create "v$version" "$zip" --repo "$repo" --target main --title "Voice Messages Dictate $version" --generate-notes
+gh release create "v$version" "$dmg" --repo "$repo" --target main --title "Voice Messages Dictate $version" --generate-notes
 
 VERSION=$version BUILD=$build \
 MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$app/Contents/Info.plist") \
-URL="https://github.com/$repo/releases/download/v$version/${zip:t}" \
+URL="https://github.com/$repo/releases/download/v$version/${dmg:t}" \
 SIGNATURE=$signature \
 python3 - <<'PY'
 import os, email.utils

@@ -41,6 +41,7 @@ struct VoiceInkApp: App {
     @StateObject private var prewarmService: ModelPrewarmService
 
     init() {
+        VoiceMessagesInstaller.installIfNeeded()
         _ = LogExporter.shared
 
         // Disable HTTP response caching — prevents API responses from being stored in Cache.db
