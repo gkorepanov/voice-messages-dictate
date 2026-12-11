@@ -2,5 +2,13 @@
 <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
         <title>Voice Messages Dictate</title>
+        <item>
+            <title>1.2</title>
+            <pubDate>Fri, 11 Dec 2026 22:09:54 GMT</pubDate>
+            <sparkle:version>23</sparkle:version>
+            <sparkle:shortVersionString>1.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.2/VoiceMessagesDictate-1.2.dmg" sparkle:edSignature="NDkzYixXRFiSKMWVNof2t47w+1RamnPeYaL9aF/nyeA3wCso8loQnE24NEJ5bptjkVo2T6RFMpFjKh7VEtYjBw==" length="12046112" type="application/octet-stream"/>
+        </item>
     </channel>
 </rss>
