@@ -5,11 +5,11 @@ class OpenAICompatibleTranscriptionService {
         audioURL: URL, model: CustomCloudModel, context: TranscriptionRequestContext, timeout: TimeInterval
     ) async throws -> String {
         let isVoiceMessages = VoiceMessagesModel.allCases.contains { $0.modelID == model.id }
-        let trimmedURL = isVoiceMessages ? await VoiceMessagesPauseTrimmer.trimmed(audioURL) : nil
-        defer { trimmedURL.map { try? FileManager.default.removeItem(at: $0) } }
+        let preparedURL = isVoiceMessages ? await VoiceMessagesUploadAudio.prepared(audioURL) : nil
+        defer { preparedURL.map { try? FileManager.default.removeItem(at: $0) } }
         let boundary = "Boundary-\(UUID().uuidString)"
         let body = try buildRequestBody(
-            audioURL: trimmedURL ?? audioURL, modelName: model.modelName, boundary: boundary, context: context)
+            audioURL: preparedURL ?? audioURL, modelName: model.modelName, boundary: boundary, context: context)
 
         func upload(to url: URL) async throws -> VoiceMessagesAPI.Response {
             var request = URLRequest(url: url)
@@ -78,7 +78,7 @@ class OpenAICompatibleTranscriptionService {
 
         append("--\(boundary)\(crlf)")
         append("Content-Disposition: form-data; name=\"file\"; filename=\"\(audioURL.lastPathComponent)\"\(crlf)")
-        append("Content-Type: audio/wav\(crlf)\(crlf)")
+        append("Content-Type: \(audioURL.pathExtension == "m4a" ? "audio/mp4" : "audio/wav")\(crlf)\(crlf)")
         body.append(audioData)
         append(crlf)
 

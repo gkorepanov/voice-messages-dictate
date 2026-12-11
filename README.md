@@ -31,10 +31,10 @@ Changes from VoiceInk:
 
 - Voice Messages branding, icons and colors; Russian localization.
 - Transcription goes through the Voice Messages API (`fast` and `smart` models) with your bot key; the app shows your minute balance.
-- A simpler interface: Dashboard, Voice Messages, History, Audio and Settings. Modes, AI models, Dictionary, Transcribe Audio and licensing pages are hidden (the code is still there, see `VoiceMessages.simplifiedUI` and `VoiceMessages.hiddenPages` in [`VoiceMessages.swift`](VoiceInk/VoiceMessages/VoiceMessages.swift)).
+- A simpler interface: Dashboard, Voice Messages, History, Audio Settings and Settings. Modes, AI models, Dictionary, Transcribe Audio and licensing pages are hidden (the code is still there, see `VoiceMessages.simplifiedUI` and `VoiceMessages.hiddenPages` in [`VoiceMessages.swift`](VoiceInk/VoiceMessages/VoiceMessages.swift)).
 - A three-step onboarding: key, permissions, try it.
 - Transcripts are returned as recognized, without filler-word filtering.
-- Pauses longer than 2 seconds are shortened to 1 second (0.5 s next to each side of speech) before upload, so dictation uses fewer minutes. Speech is found on-device with [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) via [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0); the recording in History stays complete.
+- Before upload, pauses longer than 2 seconds are shortened to 1 second (0.5 s next to each side of speech), so dictation uses fewer minutes, and the audio is encoded as AAC at 32 kbit/s, about 8× smaller than the recorded WAV. Speech is found on-device with [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) via [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0); the recording in History stays complete.
 - The app is ~27 MB instead of ~170 MB: debug symbols are stripped, and the hidden on-device AI enhancement and local transcription engines are not shipped (see `scripts/vm-build.sh`).
 - Updates and announcements come from this repository.
 
