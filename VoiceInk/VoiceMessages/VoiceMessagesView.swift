@@ -8,9 +8,7 @@ struct VoiceMessagesView: View {
     var body: some View {
         SettingsPage(title: "Voice Messages") {
             SettingsSection("Key") {
-                VoiceMessagesKeyField()
-            } accessory: {
-                Button("Get Key in Telegram") { VoiceMessagesAccount.openBot(VoiceMessages.getKeyURL) }
+                TelegramConnectView()
             }
 
             SettingsSection("Model") {
@@ -22,7 +20,7 @@ struct VoiceMessagesView: View {
             } accessory: {
                 Button("Refresh") { Task { await account.refresh() } }
                     .disabled(account.apiKey.isEmpty)
-                Button("Top Up in Telegram") { VoiceMessagesAccount.openBot() }
+                Button("Top Up in Telegram") { VoiceMessagesAccount.openBot(VoiceMessages.topUpURL) }
             }
         }
         .task { await account.refresh() }
@@ -37,7 +35,7 @@ struct VoiceMessagesKeyField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                TextField("vm_…", text: $draft)
+                SecureField("vm_…", text: $draft)
                     .textFieldStyle(.roundedBorder)
                     .font(.body.monospaced())
                     .onSubmit(save)
@@ -192,7 +190,7 @@ struct VoiceMessagesDashboardCard: View {
                 Button("Add Key") { navigation.navigate(to: .voiceMessages) }
                     .buttonStyle(VoiceMessagesButtonStyle(large: false))
             } else {
-                Button("Top Up") { VoiceMessagesAccount.openBot() }
+                Button("Top Up") { VoiceMessagesAccount.openBot(VoiceMessages.topUpURL) }
                     .buttonStyle(VoiceMessagesButtonStyle(large: false))
             }
         }

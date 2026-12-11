@@ -6,6 +6,19 @@ import Vision
 
 @MainActor
 class ScreenCaptureService {
+    nonisolated static let dictateOCRKey = "dictateWindowOCR"
+
+    static func dictateContext() -> Task<String?, Never>? {
+        guard UserDefaults.standard.bool(forKey: dictateOCRKey), CGPreflightScreenCaptureAccess() else { return nil }
+        let service = ScreenCaptureService()
+        let pid = ProcessInfo.processInfo.processIdentifier
+        guard let hint = service.makeFocusedWindowHint(excluding: pid) else { return nil }
+        return Task {
+            guard !Task.isCancelled, UserDefaults.standard.bool(forKey: dictateOCRKey) else { return nil }
+            return await captureAndExtractWindowText(focusedWindowHint: hint, currentPID: pid, ocrOnly: true)
+        }
+    }
+
     private var isCapturing = false
 
     private struct FocusedWindowHint: Sendable {
@@ -95,7 +108,8 @@ class ScreenCaptureService {
 
     private nonisolated static func captureAndExtractWindowText(
         focusedWindowHint: FocusedWindowHint?,
-        currentPID: pid_t
+        currentPID: pid_t,
+        ocrOnly: Bool = false
     ) async -> String? {
         do {
             try Task.checkCancellation()
@@ -106,7 +120,8 @@ class ScreenCaptureService {
                 let window = findActiveWindow(
                     in: content.windows,
                     focusedWindowHint: focusedWindowHint,
-                    currentPID: currentPID
+                    currentPID: currentPID,
+                    strict: ocrOnly
                 )
             else {
                 return nil
@@ -134,6 +149,7 @@ class ScreenCaptureService {
 
             let extractedText = await extractText(from: cgImage)
             try Task.checkCancellation()
+            if ocrOnly { return extractedText }
             if let extractedText, !extractedText.isEmpty {
                 contextText += "Window Content:\n\(extractedText)"
             } else {
@@ -150,7 +166,8 @@ class ScreenCaptureService {
     private nonisolated static func findActiveWindow(
         in windows: [SCWindow],
         focusedWindowHint: FocusedWindowHint?,
-        currentPID: pid_t
+        currentPID: pid_t,
+        strict: Bool
     ) -> SCWindow? {
         let candidates = windows.filter { window in
             guard let processID = window.owningApplication?.processID else {
@@ -161,17 +178,13 @@ class ScreenCaptureService {
                 && window.frame.height > 0
         }
 
-        guard let focusedWindowHint else {
-            return candidates.first
-        }
+        guard let focusedWindowHint else { return strict ? nil : candidates.first }
 
         let appWindows = candidates.filter {
             $0.owningApplication?.processID == focusedWindowHint.processID
         }
 
-        guard !appWindows.isEmpty else {
-            return candidates.first
-        }
+        guard !appWindows.isEmpty else { return strict ? nil : candidates.first }
 
         if let focusedFrame = focusedWindowHint.frame,
             let closestWindow = closestFrameMatch(to: focusedFrame, in: appWindows),
@@ -186,6 +199,9 @@ class ScreenCaptureService {
             return titledWindow
         }
 
+        if strict && (appWindows.count != 1 || focusedWindowHint.frame != nil || focusedWindowHint.title != nil) {
+            return nil
+        }
         return appWindows.first
     }
 

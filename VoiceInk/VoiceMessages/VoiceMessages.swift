@@ -12,6 +12,7 @@ enum VoiceMessages {
     static let botURL = URL(string: "https://t.me/my_voice_messages_bot")!
     /// Opens the bot's API screen with the user's key.
     static let getKeyURL = URL(string: "https://t.me/my_voice_messages_bot?start=api")!
+    static let topUpURL = URL(string: "https://t.me/my_voice_messages_bot?start=dictate_topup")!
     static let sourceURL = URL(string: "https://github.com/gkorepanov/voice-messages-dictate")!
     static let upstreamURL = URL(string: "https://github.com/Beingpax/VoiceInk")!
     static let upstreamVersion = "2.30"
@@ -19,7 +20,7 @@ enum VoiceMessages {
     static let simplifiedUI = true
     static let hiddenPages: Set<ViewType> = [.modes, .models, .transcribeAudio, .dictionary, .license]
     /// Seconds before a transcription request gives up; `smart` is slow on long dictations.
-    static let transcriptionTimeout = 300
+    static let transcriptionTimeout = 900
 }
 
 enum VoiceMessagesModel: String, CaseIterable, Identifiable {
@@ -94,19 +95,18 @@ enum VoiceMessagesAPI {
         return servers.map { URL(string: $0)! }
     }
 
-    /// Tries the servers one by one and moves on when a server can't be reached or answers 5xx.
+    // A timeout or HTTP error can follow a successful charge. Only retry connection setup.
     static func failover(_ send: (URL) async throws -> Response) async throws -> Response {
-        var last: Result<Response, Error> = .failure(URLError(.cannotConnectToHost))
+        var last = URLError(.cannotConnectToHost)
         for server in servers {
+            try Task.checkCancellation()
             do {
-                last = .success(try await send(server))
-            } catch let error as URLError where error.code != .cancelled {
-                last = .failure(error)
+                return use(server, try await send(server))
+            } catch let error as URLError where [.cannotFindHost, .cannotConnectToHost, .dnsLookupFailed].contains(error.code) {
+                last = error
             }
-            if case .success(let response) = last, response.status < 500 { return use(server, response) }
-            logger.error("\(server, privacy: .public) failed: \(String(describing: last), privacy: .public)")
         }
-        return try last.get()
+        throw last
     }
 
     /// Asks all servers at once and keeps the first answer below 500: the fastest server that works.
@@ -161,4 +161,8 @@ enum VoiceMessagesAPIError: LocalizedError {
             String(localized: "The previous dictation is still being transcribed. Try again in a moment.")
         }
     }
+}
+
+func dictateText(_ english: String, _ russian: String) -> String {
+    Bundle.main.preferredLocalizations.first == "ru" ? russian : english
 }

@@ -17,6 +17,7 @@ final class VoiceMessagesAccount: ObservableObject {
         let dailyLimitMinutes: Double?
         let dailyLeftMinutes: Double?
         let packMinutes: Double
+        let smartMultiplier: Double?
     }
 
     /// The starter "Dictation" mode: the only mode this app shows, it carries the chosen model.
@@ -93,7 +94,9 @@ final class VoiceMessagesAccount: ObservableObject {
             let (data, status) = try await VoiceMessagesAPI.race { server in
                 var request = URLRequest(url: server.appendingPathComponent("v1/balance"), timeoutInterval: 15)
                 request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-                let (data, response) = try await URLSession.shared.data(for: request)
+                let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
+                defer { session.finishTasksAndInvalidate() }
+                let (data, response) = try await session.data(for: request)
                 return (data, (response as! HTTPURLResponse).statusCode)
             }
             guard key == apiKey else { return }

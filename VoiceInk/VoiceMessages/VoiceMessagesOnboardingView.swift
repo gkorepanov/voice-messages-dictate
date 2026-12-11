@@ -56,16 +56,9 @@ struct VoiceMessagesOnboardingView: View {
     private var keyStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Connect your Voice Messages account").font(.title2.weight(.semibold))
-            Text("Open @my_voice_messages_bot, copy your API key and paste it below. Dictation uses the minutes from your bot balance.")
+            Text(dictateText("Confirm in Telegram to use the minutes on your bot balance.", "Подтвердите вход в Telegram. Для диктовки используются минуты из бота."))
                 .foregroundStyle(AppTheme.Text.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button {
-                VoiceMessagesAccount.openBot(VoiceMessages.getKeyURL)
-            } label: {
-                Label("Get Key in Telegram", systemImage: "paperplane.fill")
-            }
-            .buttonStyle(VoiceMessagesButtonStyle())
-            VoiceMessagesKeyField()
+            TelegramConnectView()
             footer(canContinue: account.keyStatus == .valid || account.keyStatus == .unreachable) { step = 1 }
         }
     }
