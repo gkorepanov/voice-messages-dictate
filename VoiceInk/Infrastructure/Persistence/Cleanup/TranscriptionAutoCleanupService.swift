@@ -138,7 +138,9 @@ private actor TranscriptionCleanupWorker {
                 transcription.timestamp < cutoffDate
             }
         )
-        let transcriptions = try modelContext.fetch(descriptor)
+        let transcriptions = try modelContext.fetch(descriptor).filter {
+            $0.transcriptionStatus != TranscriptionStatus.pending.rawValue
+        }
 
         for transcription in transcriptions {
             if let urlString = transcription.audioFileURL,

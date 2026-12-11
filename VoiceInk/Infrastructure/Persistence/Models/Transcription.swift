@@ -3,6 +3,7 @@ import SwiftData
 
 enum TranscriptionStatus: String, Codable {
     case pending
+    case silence
     case completed
     case failed
     case canceled
@@ -33,6 +34,7 @@ final class Transcription {
     @Attribute(originalName: "powerModeEmoji")
     var modeEmoji: String?
     var transcriptionStatus: String?
+    var chunkState: Data?
 
     init(
         text: String,

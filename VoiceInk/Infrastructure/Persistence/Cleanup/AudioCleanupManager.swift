@@ -76,7 +76,7 @@ final class AudioCleanupManager {
                 var totalSize: Int64 = 0
                 var eligibleTranscriptions: [Transcription] = []
 
-                for transcription in transcriptions {
+                for transcription in transcriptions where transcription.transcriptionStatus != TranscriptionStatus.pending.rawValue {
                     if let urlString = transcription.audioFileURL,
                         let url = URL(string: urlString),
                         FileManager.default.fileExists(atPath: url.path)
@@ -125,7 +125,7 @@ final class AudioCleanupManager {
                 let transcriptions = try modelContext.fetch(descriptor)
                 var deletedCount = 0
 
-                for transcription in transcriptions {
+                for transcription in transcriptions where transcription.transcriptionStatus != TranscriptionStatus.pending.rawValue {
                     if let urlString = transcription.audioFileURL,
                         let url = URL(string: urlString),
                         FileManager.default.fileExists(atPath: url.path)
@@ -172,7 +172,7 @@ final class AudioCleanupManager {
         var deletedCount = 0
         var errorCount = 0
 
-        for transcription in transcriptions {
+        for transcription in transcriptions where transcription.transcriptionStatus != TranscriptionStatus.pending.rawValue {
             if let urlString = transcription.audioFileURL,
                 let url = URL(string: urlString),
                 FileManager.default.fileExists(atPath: url.path)

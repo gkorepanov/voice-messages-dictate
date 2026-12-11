@@ -70,7 +70,7 @@ extension Recorder {
         guard let request = notification.object as? RecordingDeviceChangeRequest else { return }
         guard let fallbackDeviceID = request.fallbackDeviceID else {
             deviceManager.recordingDeviceChangeFinished()
-            showNoFallbackNotification(reason: request.reason)
+            recorder?.fail(.device)
             return
         }
         guard let recorder else {
@@ -96,32 +96,7 @@ extension Recorder {
         } catch {
             deviceManager.recordingDeviceChangeFinished()
             logger.error("Failed to switch recording devices: \(error, privacy: .public)")
-            if CoreAudioRecorderError.isAudioSystemNotRunning(error) {
-                // Same Restart Audio action as when a recording fails to start.
-                showFailureNotification(.audioSystemNotRunning())
-            } else {
-                NotificationManager.shared.showNotification(
-                    title: String(localized: "VoiceInk could not switch to another microphone."),
-                    type: .error,
-                    duration: 7.0
-                )
-            }
+            recorder.fail(.device)
         }
     }
-
-    private func showNoFallbackNotification(reason: RecordingDeviceChangeReason) {
-        showFailureNotification(
-            .noUsableMicrophone(internalMicrophoneBlockedByClosedLid: reason == .closedLid)
-        )
-    }
-
-    private func showFailureNotification(_ presentation: AudioInputFailurePresentation) {
-        NotificationManager.shared.showNotification(
-            title: presentation.title,
-            type: .error,
-            duration: 7.0,
-            actionButton: (presentation.actionLabel, presentation.action)
-        )
-    }
-
 }
