@@ -1,14 +1,15 @@
 #!/bin/zsh
 # Builds "Voice Messages Dictate.app" for Apple Silicon into .local-build/Build/Products/Release.
-# SIGN_IDENTITY: a codesigning identity, e.g. "Developer ID Application: …". Defaults to the
-# self-signed "Voice Messages Dictate Signing" when the keychain has it, else ad-hoc ("-").
+# SIGN_IDENTITY: a codesigning identity. Defaults to the keychain's "Developer ID Application: …", then to the
+# self-signed "Voice Messages Dictate Signing", else ad-hoc ("-").
 # A stable identity keeps macOS permissions (Accessibility, Microphone) across rebuilds and updates;
 # ad-hoc ties them to one exact build.
 # Extra arguments are passed to xcodebuild as build settings, e.g. MARKETING_VERSION=1.1.
 set -euo pipefail
 cd "${0:A:h}/.."
 
-identity="${SIGN_IDENTITY:-Voice Messages Dictate Signing}"
+identity=${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)}
+identity=${identity:-Voice Messages Dictate Signing}
 security find-identity -v -p codesigning | grep -qF "\"$identity\"" || identity=-
 # Hardened runtime and a secure timestamp are what notarization checks.
 timestamp=()
@@ -38,6 +39,11 @@ app=".local-build/Build/Products/Release/Voice Messages Dictate.app"
 # CTranscribe (OTHER_LDFLAGS), so it starts without them. Delete these lines to ship them again.
 rm -rf "$app/Contents/XPCServices" "$app/Contents/Frameworks/"{whisper,CTranscribe}.framework \
     "$app/Contents/Resources/ggml-silero-v5.1.2.bin"
+# Sparkle ships its helpers ad-hoc signed; notarization needs them signed with our identity, inside out.
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+[[ "$identity" == "-" ]] || for code in "$sparkle"/Versions/B/{XPCServices/Installer.xpc,XPCServices/Downloader.xpc,Autoupdate,Updater.app} "$sparkle"; do
+    codesign --force --sign "$identity" --options runtime --preserve-metadata=entitlements "${timestamp[@]}" "$code"
+done
 codesign --force --sign "$identity" --preserve-metadata=entitlements,flags,runtime "${timestamp[@]}" "$app"
 codesign --verify --deep --strict "$app"
 echo "Built: $PWD/$app"
