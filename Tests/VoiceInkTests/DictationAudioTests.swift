@@ -57,9 +57,15 @@ struct DictationAudioTests {
         let channel = try #require(buffer.floatChannelData?[0])
         let step = Int(click.processingFormat.sampleRate) / DictationStream.rate
         var samples = stride(from: 0, to: Int(buffer.frameLength), by: step).map { channel[$0] }
+        let reference = samples
         samples += Array(repeating: 0, count: 1600)
         #expect(DictationStream.startImpulseOnly(samples[...]))
+        // A delayed reflection makes the same click span more than eight active bins.
+        let echo = samples.map { $0 * 0.35 }
+        samples = zip([Float](repeating: 0, count: 880) + samples, echo + [Float](repeating: 0, count: 880)).map(+)
+        #expect(DictationStream.matchesStartSound(samples[...], click: reference))
         samples += (0..<2400).map { Float(sin(Double($0) * 0.1)) * 0.04 }
+        #expect(!DictationStream.matchesStartSound(samples[...], click: reference))
         #expect(!DictationStream.startImpulseOnly(samples[...]))
     }
 

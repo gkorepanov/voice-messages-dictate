@@ -135,6 +135,40 @@ struct DictationStream {
         return best.isEmpty ? fallback : best.lowerBound + best.count / 2
     }
 
+    // Reference for our own 48 kHz UI sound, in the microphone stream's sample rate.
+    private static let softClick: [Float] = {
+        guard let url = Bundle.main.url(forResource: "softStart", withExtension: "wav"),
+              let file = try? AVAudioFile(forReading: url),
+              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: buffer)) != nil, let channel = buffer.floatChannelData?[0] else { return [] }
+        return stride(from: 0, to: Int(buffer.frameLength), by: Int(file.processingFormat.sampleRate) / rate).map { channel[$0] }
+    }()
+
+    // A real speaker can add a second transient and room noise to the click. Match
+    // its waveform near the strongest attack, with a veto for separate speech.
+    static func matchesStartSound(_ samples: ArraySlice<Float>, click: [Float]) -> Bool {
+        guard !click.isEmpty, samples.count >= click.count,
+              let peak = samples.indices.max(by: { abs(samples[$0]) < abs(samples[$1]) }),
+              peak - samples.startIndex < rate / 3 else { return false }
+        let energy = samples.reduce(Float.zero) { $0 + $1 * $1 }
+        let threshold = 0.70 * sqrt(click.reduce(Float.zero) { $0 + $1 * $1 } * energy)
+        let first = max(samples.startIndex, peak - rate / 50)
+        let last = min(peak, samples.endIndex - click.count)
+        guard first <= last else { return false }
+        for start in first...last {
+            var dot: Float = 0
+            for i in click.indices { dot += samples[start + i] * click[i] }
+            guard abs(dot) > threshold else { continue }
+            let limit = abs(samples[peak]) / 8
+            let before = samples[..<max(samples.startIndex, start - rate * 60 / 1000)]
+            let after = samples[(start + click.count)...]
+            guard !before.contains(where: { abs($0) > limit }), !after.contains(where: { abs($0) > limit }) else { continue }
+            let residual = before.reduce(Float.zero) { $0 + $1 * $1 } + after.reduce(Float.zero) { $0 + $1 * $1 }
+            if residual < 0.035 * energy { return true }
+        }
+        return false
+    }
+
     // Silero can flag the sound of the start key alone. Only veto an isolated attack
     // within the first second. Never trim samples from an accepted utterance.
     static func startImpulseOnly(_ samples: ArraySlice<Float>) -> Bool {
@@ -145,7 +179,7 @@ struct DictationStream {
         for start in stride(from: samples.startIndex, to: samples.endIndex, by: block) {
             if samples[start..<min(start + block, samples.endIndex)].contains(where: { abs($0) > floor }) {
                 active += 1
-                if active >= 8 { return false }
+                if active >= 8 { return matchesStartSound(samples, click: softClick) }
             }
         }
         return true

@@ -173,11 +173,11 @@ final class NotificationManager {
         guard let screen else { return nil }
         let screenRect = screen.visibleFrame
         let bottomPadding = DictationHUD.bottomInset
-        let componentHeight: CGFloat = VoiceMessages.simplifiedUI ? DictationHUD.height : 52
+        let center = if let hud = DictationHUD.current, hud.isVisible { hud.frame.midX } else { screen.frame.midX }
         let notificationSpacing: CGFloat = 16
-        let pillY = screenRect.minY + bottomPadding + componentHeight + notificationSpacing
+        let pillY = screenRect.minY + bottomPadding + DictationHUD.height + notificationSpacing
         return NSRect(
-            x: VoiceMessages.simplifiedUI ? DictationHUD.leftEdge(for: pillSize.width, on: screen) : screenRect.midX - pillSize.width / 2,
+            x: ((VoiceMessages.simplifiedUI ? center : screenRect.midX) - pillSize.width / 2).rounded(),
             y: pillY - slideDistance,
             width: pillSize.width,
             height: pillSize.height + slideDistance

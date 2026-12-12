@@ -165,8 +165,7 @@ class RecorderUIManager: ObservableObject, RecorderPanelPresenting {
     }
 
     private func hideRecorderPanel() {
-        hud?.orderOut(nil)
-        hud?.contentView = nil
+        hud?.dismiss()
         recorderScreenSelection.reset()
         // `dismissRecorderPanel()` calls this directly and then clears the flag, which calls it
         // again, so this deliberately stays at debug level.

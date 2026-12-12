@@ -16,12 +16,36 @@ final class DictationHUD: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     }
 
-    static let height: CGFloat = 46
+    static let height: CGFloat = 52
     static let bottomInset: CGFloat = 24
     static weak var current: DictationHUD?
 
     static func leftEdge(for width: CGFloat, on screen: NSScreen) -> CGFloat {
         (screen.frame.midX - width / 2).rounded()
+    }
+
+    private let feedback = PillFeedback()
+    private var dismissal: Task<Void, Never>?
+
+    func showNoVoice() {
+        guard isVisible else { return }
+        feedback.silent = true
+        ignoresMouseEvents = true
+        NSAccessibility.post(element: self, notification: .announcementRequested,
+                             userInfo: [.announcement: PillFeedback.message, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+        dismissal?.cancel()
+        dismissal = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            self?.dismissal = nil
+            self?.dismiss()
+        }
+    }
+
+    func dismiss() {
+        // Release the recording hotkey immediately, even while the message is visible.
+        guard dismissal == nil else { return }
+        orderOut(nil)
+        contentView = nil
     }
 
     func present(_ engine: VoiceInkEngine, screen: NSScreen, style: RecorderPanelStyle) {
@@ -32,15 +56,11 @@ final class DictationHUD: NSPanel {
             gap = right.minX - left.maxX + 16
         }
         Self.current = self
-        let pill = RecordingPill(engine: engine, top: top, gap: gap)
-            .fixedSize()
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { [weak self] width in
-                guard let self, isVisible, width != self.frame.width, let screen = self.screen else { return }
-                var resized = self.frame
-                resized.size.width = width
-                resized.origin.x = Self.leftEdge(for: width, on: screen)
-                setFrame(resized, display: true)
-            }
+        dismissal?.cancel()
+        dismissal = nil
+        ignoresMouseEvents = false
+        feedback.silent = false
+        let pill = RecordingPill(engine: engine, feedback: feedback, top: top, gap: gap).fixedSize()
         let view = NSHostingView(rootView: pill)
         let size = view.fittingSize
         view.sizingOptions = []
@@ -62,8 +82,14 @@ final class DictationHUD: NSPanel {
     }
 }
 
+private final class PillFeedback: ObservableObject {
+    @Published var silent = false
+    static var message: String { dictateText("No voice detected", "Речь не обнаружена") }
+}
+
 private struct RecordingPill: View {
     @ObservedObject var engine: VoiceInkEngine
+    @ObservedObject var feedback: PillFeedback
     let top: Bool
     let gap: CGFloat
     @State private var power = Array(repeating: 0.0, count: 21)
@@ -72,35 +98,53 @@ private struct RecordingPill: View {
 
     static let shadowInset: CGFloat = 16
     @State private var hovering = false
-    private var waiting: Bool { engine.recordingState != .recording && engine.recordingState != .starting }
+    private var waiting: Bool { [.busy, .transcribing, .enhancing].contains(engine.recordingState) }
 
     var body: some View {
-        HStack(spacing: top ? 12 : (waiting ? 8 : 12)) {
-            let iconSize: CGFloat = top ? 34 : 30
-            Image("DictateMark").resizable().interpolation(.high).frame(width: iconSize, height: iconSize)
+        HStack(spacing: top ? 12 : 8) {
+            Image("DictateMark").resizable().interpolation(.high).frame(width: 34, height: 34)
             if top {
                 timer.padding(.leading, gap > 0 ? 8 : 0).padding(.trailing, gap > 0 ? 48 : 0)
                 if gap > 0 { Color.clear.frame(width: gap, height: 1) }
             }
-            if waiting {
-                Text(dictateText("Transcribing…", "Распознаём…"))
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(minWidth: top ? 108 : nil)
-            } else {
-                waveform
-                if !top { timer }
+            Group {
+                if feedback.silent {
+                    Text(PillFeedback.message)
+                        .font(.system(size: 13, weight: .medium))
+                        .frame(width: top ? 150 : 128)
+                } else {
+                    HStack(spacing: top ? 12 : 8) {
+                        Group {
+                            if waiting {
+                                Text(dictateText("Transcribing…", "Распознаём…"))
+                                    .font(.system(size: 13, weight: .semibold))
+                            } else if top {
+                                waveform
+                            } else {
+                                HStack(spacing: 9) {
+                                    waveform
+                                    timer
+                                }
+                            }
+                        }
+                        .frame(width: top ? 108 : 94)
+                        action
+                    }
+                }
             }
-            action
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.13), value: waiting)
         }
         .foregroundStyle(top ? .white : Color(red: 0.08, green: 0.16, blue: 0.23))
-        .padding(.leading, top ? 27 : 14)
-        .padding(.trailing, top ? 27 : 12)
+        .padding(.leading, top ? 27 : 10)
+        .padding(.trailing, top ? 27 : 10)
         .frame(height: top ? 47 : DictationHUD.height)
         .background {
             if top {
                 UnevenRoundedRectangle(bottomLeadingRadius: 19, bottomTrailingRadius: 19).fill(.black)
             } else {
-                let outline = RoundedRectangle(cornerRadius: DictationHUD.height / 2, style: .circular)
+                let outline = RoundedRectangle(cornerRadius: 22, style: .continuous)
                 outline.fill(LinearGradient(colors: [.white, Color(red: 0.93, green: 0.975, blue: 1)],
                                             startPoint: .topLeading, endPoint: .bottomTrailing))
                     .padding(1)
@@ -113,6 +157,7 @@ private struct RecordingPill: View {
         .padding(top ? 0 : Self.shadowInset)
         .environment(\.colorScheme, top ? .dark : .light)
         .task(id: engine.recordingState) {
+            if engine.recordingState == .starting { seconds = 0 }
             guard engine.recordingState == .recording else { return }
             power = Array(repeating: 0, count: 21)
             while !Task.isCancelled {
@@ -128,22 +173,22 @@ private struct RecordingPill: View {
 
     private var timer: some View {
         Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
-            .font(.system(size: top ? 14 : 14.5, weight: .semibold, design: top ? .rounded : .default)).monospacedDigit()
+            .font(.system(size: 14, weight: .semibold, design: top ? .rounded : .default)).monospacedDigit()
             .frame(minWidth: top ? 48 : 38)
     }
 
     private var waveform: some View {
         HStack(spacing: top ? 2.5 : 2) {
-            ForEach(4..<21, id: \.self) { i in
-                let taper = top ? 1.0 : 1 - 0.92 * pow(Double(i - 12) / 8, 2)
+            ForEach((top ? 4 : 10)..<21, id: \.self) { i in
+                let taper = top ? 1.0 : 1 - 0.92 * pow(Double(i - 15) / 5, 2)
                 Capsule()
                     .fill(LinearGradient(colors: top ? [.white, .white] :
                         [Color(red: 0.27, green: 0.77, blue: 1), Color(red: 0.04, green: 0.55, blue: 0.92)],
                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: top ? 2.6 : 2.2, height: 2.4 + power[i] * taper * 19)
+                    .frame(width: top ? 2.6 : 2.35, height: 2.4 + power[i] * taper * 19)
             }
         }
-        .frame(width: top ? 108 : 70, height: 24)
+        .frame(width: top ? 108 : 46, height: 24)
         .offset(y: top ? 1 : 0)
         .animation(reduceMotion ? nil : .linear(duration: 0.045), value: power)
     }

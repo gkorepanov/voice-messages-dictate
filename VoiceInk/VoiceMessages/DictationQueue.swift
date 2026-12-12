@@ -251,8 +251,8 @@ final class DictationQueue {
                     reason = dictateText("Couldn’t get the text. Minutes may have been used.", "Не удалось получить текст. Минуты могли списаться.")
                 }
                 notify(job, reason)
-            } else {
-                NotificationManager.shared.showNotification(title: dictateText("No voice detected", "Речь не обнаружена"), type: .info, duration: 2)
+            } else if current == nil, jobs.last === job {
+                DictationHUD.current?.showNoVoice()
             }
             return
         }
