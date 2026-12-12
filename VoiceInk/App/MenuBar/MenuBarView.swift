@@ -147,14 +147,12 @@ struct MenuBarView: View {
                 .keyboardShortcut("d", modifiers: [.command, .shift])
             }
 
-            Toggle(
-                "Launch at Login",
-                isOn: Binding(
+            if !VoiceMessages.simplifiedUI {
+                Toggle("Launch at Login", isOn: Binding(
                     get: { launchAtLoginManager.isEnabled },
                     set: { launchAtLoginManager.setEnabled($0) }
-                )
-            )
-            .disabled(launchAtLoginManager.isUpdating)
+                )).disabled(launchAtLoginManager.isUpdating)
+            }
 
             Divider()
 
@@ -184,7 +182,7 @@ struct MenuBarView: View {
             }
 
             Picker(selection: $voiceMessages.model) {
-                ForEach(VoiceMessagesModel.allCases) { model in
+                ForEach(voiceMessages.models) { model in
                     Text(model.title).tag(model)
                 }
             } label: {

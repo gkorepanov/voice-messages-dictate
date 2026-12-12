@@ -16,7 +16,7 @@ final class DictationHUD: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     }
 
-    static let height: CGFloat = 44
+    static let height: CGFloat = 46
     static let bottomInset: CGFloat = 24
     static weak var current: DictationHUD?
 
@@ -70,14 +70,14 @@ private struct RecordingPill: View {
     @State private var seconds = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let shadowInset: CGFloat = 12
+    static let shadowInset: CGFloat = 16
     @State private var hovering = false
     private var waiting: Bool { engine.recordingState != .recording && engine.recordingState != .starting }
 
     var body: some View {
-        HStack(spacing: top ? 12 : (waiting ? 7 : 10)) {
-            let iconSize: CGFloat = top ? 34 : 28
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: iconSize, height: iconSize)
+        HStack(spacing: top ? 12 : (waiting ? 8 : 12)) {
+            let iconSize: CGFloat = top ? 34 : 30
+            Image("DictateMark").resizable().interpolation(.high).frame(width: iconSize, height: iconSize)
             if top {
                 timer.padding(.leading, gap > 0 ? 8 : 0).padding(.trailing, gap > 0 ? 48 : 0)
                 if gap > 0 { Color.clear.frame(width: gap, height: 1) }
@@ -93,8 +93,8 @@ private struct RecordingPill: View {
             action
         }
         .foregroundStyle(top ? .white : Color(red: 0.08, green: 0.16, blue: 0.23))
-        .padding(.leading, top ? 27 : 10)
-        .padding(.trailing, top ? 27 : 9)
+        .padding(.leading, top ? 27 : 14)
+        .padding(.trailing, top ? 27 : 12)
         .frame(height: top ? 47 : DictationHUD.height)
         .background {
             if top {
@@ -105,7 +105,9 @@ private struct RecordingPill: View {
                                             startPoint: .topLeading, endPoint: .bottomTrailing))
                     .padding(1)
                     .background(.white, in: outline)
-                    .shadow(color: Color(red: 0.08, green: 0.25, blue: 0.40).opacity(0.20), radius: 5, y: 3)
+                    .compositingGroup()
+                    .shadow(color: Color(red: 0.10, green: 0.44, blue: 0.74).opacity(0.13), radius: 7, y: 3)
+                    .shadow(color: Color(red: 0.10, green: 0.38, blue: 0.60).opacity(0.07), radius: 1, y: 1)
             }
         }
         .padding(top ? 0 : Self.shadowInset)
@@ -115,24 +117,25 @@ private struct RecordingPill: View {
             power = Array(repeating: 0, count: 21)
             while !Task.isCancelled {
                 seconds = (engine.recorder.recorder?.sampleCount ?? 0) / 16000
-                let meter = engine.recorder.audioMeterSnapshot()
+                // The meter's moving average erases syllables when plotted as a history.
+                let db = Double(engine.recorder.recorder?.averagePower ?? -160)
                 power.removeFirst()
-                power.append(min(1, max(0, 1.65 * meter.averagePower + 0.45 * meter.peakPower - 0.09)))
-                try? await Task.sleep(for: .milliseconds(reduceMotion ? 180 : 65))
+                power.append(min(1, max(0, (db + 58) / 32)))
+                try? await Task.sleep(for: .milliseconds(reduceMotion ? 180 : 45))
             }
         }
     }
 
     private var timer: some View {
         Text(String(format: "%02d:%02d", seconds / 60, seconds % 60))
-            .font(.system(size: top ? 14 : 13, weight: .semibold, design: .rounded)).monospacedDigit()
+            .font(.system(size: top ? 14 : 14.5, weight: .semibold, design: top ? .rounded : .default)).monospacedDigit()
             .frame(minWidth: top ? 48 : 38)
     }
 
     private var waveform: some View {
         HStack(spacing: top ? 2.5 : 2) {
-            ForEach(top ? 4..<21 : 0..<21, id: \.self) { i in
-                let taper = top ? 1.0 : 1 - 0.8 * pow(Double(i - 10) / 10, 2)
+            ForEach(4..<21, id: \.self) { i in
+                let taper = top ? 1.0 : 1 - 0.92 * pow(Double(i - 12) / 8, 2)
                 Capsule()
                     .fill(LinearGradient(colors: top ? [.white, .white] :
                         [Color(red: 0.27, green: 0.77, blue: 1), Color(red: 0.04, green: 0.55, blue: 0.92)],
@@ -140,9 +143,9 @@ private struct RecordingPill: View {
                     .frame(width: top ? 2.6 : 2.2, height: 2.4 + power[i] * taper * 19)
             }
         }
-        .frame(width: top ? 108 : 87, height: 24)
+        .frame(width: top ? 108 : 70, height: 24)
         .offset(y: top ? 1 : 0)
-        .animation(reduceMotion ? nil : .linear(duration: 0.065), value: power)
+        .animation(reduceMotion ? nil : .linear(duration: 0.045), value: power)
     }
 
     private var action: some View {

@@ -10,7 +10,7 @@ final class NotificationManager {
 
     private let presentation = NotificationPresentation()
     private var panel: NSPanel?
-    private var dismissTimer: Timer?
+    private var dismissal: Task<Void, Never>?
     private var isHiding = false
     // Bumped by every show and hide, so a stale hide never closes a newer notification.
     private var generation = 0
@@ -29,13 +29,11 @@ final class NotificationManager {
             id: UUID(),
             title: title,
             type: type,
-            duration: duration,
             onTap: onTap,
             actionButton: actionButton
         )
         if VoiceMessages.simplifiedUI, type != .error, presentation.item?.type == .error,
            presentation.isShown, !isHiding { return item.id }
-        let countdown = NotificationCountdown(duration: duration, deadline: Date().addingTimeInterval(duration))
 
         if type == .error && !VoiceMessages.simplifiedUI {
             SoundManager.shared.playEscSound()
@@ -51,7 +49,6 @@ final class NotificationManager {
             // Replace in place: the text cross-fades and the pill resizes.
             withAnimation(.easeInOut(duration: 0.2)) {
                 presentation.item = item
-                presentation.countdown = countdown
             }
             if let frame = Self.panelFrame(for: size, on: screen ?? panel.screen ?? RecorderScreenResolver.resolve()) {
                 NSAnimationContext.runAnimationGroup { context in
@@ -68,7 +65,6 @@ final class NotificationManager {
             self.panel = panel
             presentation.isShown = false
             presentation.item = item
-            presentation.countdown = countdown
             panel.setFrame(frame, display: true)
             panel.orderFrontRegardless()
             // Let the hidden state render once so the appearance animates.
@@ -94,8 +90,8 @@ final class NotificationManager {
 
     func dismissNotification() {
         guard let panel, presentation.item != nil, !isHiding else { return }
-        dismissTimer?.invalidate()
-        dismissTimer = nil
+        dismissal?.cancel()
+        dismissal = nil
         isHiding = true
         generation += 1
         let hideGeneration = generation
@@ -128,8 +124,7 @@ final class NotificationManager {
         let hostingView = NSHostingView(
             rootView: NotificationHostView(
                 presentation: presentation,
-                onClose: { [weak self] id in self?.dismissNotification(ifCurrent: id) },
-                onHover: { [weak self] id, hovering in self?.setHovering(hovering, id: id) }
+                onClose: { [weak self] id in self?.dismissNotification(ifCurrent: id) }
             )
         )
         hostingView.sizingOptions = []
@@ -153,30 +148,12 @@ final class NotificationManager {
     }
 
     private func scheduleDismiss(after delay: TimeInterval, id: UUID) {
-        dismissTimer?.invalidate()
-        dismissTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            Task { @MainActor in
-                self?.dismissNotification(ifCurrent: id)
-            }
+        dismissal?.cancel()
+        dismissal = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(delay)) }
+            catch { return }
+            self?.dismissNotification(ifCurrent: id)
         }
-    }
-
-    // The countdown and its bar stop while the pointer is over the notification.
-    private func setHovering(_ hovering: Bool, id: UUID) {
-        guard presentation.item?.id == id, !isHiding else { return }
-        var countdown = presentation.countdown
-        if hovering {
-            guard countdown.pausedRemaining == nil else { return }
-            countdown.pausedRemaining = max(0, countdown.deadline.timeIntervalSinceNow)
-            dismissTimer?.invalidate()
-            dismissTimer = nil
-        } else {
-            guard let remaining = countdown.pausedRemaining else { return }
-            countdown.pausedRemaining = nil
-            countdown.deadline = Date().addingTimeInterval(remaining)
-            scheduleDismiss(after: remaining, id: id)
-        }
-        presentation.countdown = countdown
     }
 
     private static func pillSize(for item: NotificationPresentation.Item) -> NSSize {
@@ -184,7 +161,6 @@ final class NotificationManager {
             rootView: AppNotificationView(
                 title: item.title,
                 type: item.type,
-                countdown: NotificationCountdown(duration: item.duration, deadline: .distantFuture),
                 onClose: {},
                 onTap: nil,
                 actionButton: item.actionButton
@@ -215,20 +191,17 @@ final class NotificationPresentation: ObservableObject {
         let id: UUID
         let title: String
         let type: AppNotificationView.NotificationType
-        let duration: TimeInterval
         let onTap: (() -> Void)?
         let actionButton: (label: String, action: () -> Void)?
     }
 
     @Published var item: Item?
     @Published var isShown = false
-    @Published var countdown = NotificationCountdown(duration: 1, deadline: .distantFuture)
 }
 
 private struct NotificationHostView: View {
     @ObservedObject var presentation: NotificationPresentation
     let onClose: (UUID) -> Void
-    let onHover: (UUID, Bool) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -238,11 +211,9 @@ private struct NotificationHostView: View {
                 AppNotificationView(
                     title: item.title,
                     type: item.type,
-                    countdown: presentation.countdown,
                     onClose: { onClose(item.id) },
                     onTap: item.onTap,
-                    actionButton: item.actionButton,
-                    onHover: { hovering in onHover(item.id, hovering) }
+                    actionButton: item.actionButton
                 )
                 .id(item.id)
                 .transition(.opacity)

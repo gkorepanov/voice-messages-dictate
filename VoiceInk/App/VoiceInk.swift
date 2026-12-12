@@ -364,9 +364,9 @@ struct VoiceInkApp: App {
                         .environmentObject(recordingShortcutManager)
                         .frame(
                             minWidth: AppWindowLayout.minimumWidth,
-                            maxWidth: .infinity,
-                            minHeight: AppWindowLayout.minimumHeight,
-                            maxHeight: .infinity
+                            maxWidth: AppWindowLayout.maximumWidth,
+                            minHeight: AppWindowLayout.minimumContentHeight,
+                            maxHeight: AppWindowLayout.maximumContentHeight
                         )
                         .background(AppWindowBackground())
                         .background(
@@ -381,9 +381,9 @@ struct VoiceInkApp: App {
                         .environmentObject(enhancementService)
                         .frame(
                             minWidth: AppWindowLayout.minimumWidth,
-                            maxWidth: .infinity,
-                            minHeight: AppWindowLayout.minimumHeight,
-                            maxHeight: .infinity
+                            maxWidth: AppWindowLayout.maximumWidth,
+                            minHeight: AppWindowLayout.minimumContentHeight,
+                            maxHeight: AppWindowLayout.maximumContentHeight
                         )
                         .background(
                             WindowAccessor { window in
@@ -391,6 +391,8 @@ struct VoiceInkApp: App {
                             })
                 }
             }
+            .windowResizeBehavior(VoiceMessages.simplifiedUI ? .disabled : .automatic)
+            .windowFullScreenBehavior(VoiceMessages.simplifiedUI ? .disabled : .automatic)
             .licenseCelebrationPresenter()
             .onReceive(
                 LifecycleObserver.shared.publisher(

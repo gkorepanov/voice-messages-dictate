@@ -182,7 +182,7 @@ final class DictationQueue {
         guard row.availableHistoryAudioURL != nil, current?.row !== row,
               !jobs.contains(where: { $0.row.id == row.id && !$0.canceled && $0.issue == nil }) else { return }
         let job = Job(row, mode: mode)
-        if resume, row.progress?.model == mode.rawValue { job.progress = row.progress }
+        if resume, row.progress?.model == mode.id { job.progress = row.progress }
         row.transcriptionStatus = TranscriptionStatus.pending.rawValue
         job.saved = persist()
         enqueue(job, live: nil)

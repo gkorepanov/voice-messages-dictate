@@ -124,7 +124,10 @@ struct ContentView: View {
             detailContent
         }
         // Behind everything, so it also shows under the sidebar's rounded trailing corners.
-        .background(AppWindowBackground())
+        .background {
+            if VoiceMessages.simplifiedUI { DictationPalette.canvas.ignoresSafeArea() }
+            else { AppWindowBackground() }
+        }
         // Rebuilds the cards when Reduce Transparency or Increase Contrast changes.
         .id(displayOptionsRevision)
         .onReceive(
@@ -136,9 +139,9 @@ struct ContentView: View {
         .background(findShortcut)
         .frame(
             minWidth: AppWindowLayout.minimumWidth,
-            maxWidth: .infinity,
-            minHeight: AppWindowLayout.minimumHeight,
-            maxHeight: .infinity
+            maxWidth: AppWindowLayout.maximumWidth,
+            minHeight: AppWindowLayout.minimumContentHeight,
+            maxHeight: AppWindowLayout.maximumContentHeight
         )
         .onAppear {
             logger.notice("ContentView appeared")

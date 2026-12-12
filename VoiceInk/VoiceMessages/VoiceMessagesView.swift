@@ -10,7 +10,7 @@ struct VoiceMessagesView: View {
 
     var body: some View {
         DictationPage {
-            Text("Voice Messages").font(.system(size: 21, weight: .semibold))
+            Text(dictateText("Account", "Аккаунт")).font(.system(size: 21, weight: .semibold))
             DictationCard {
                 Text("Telegram").font(.headline)
                 TelegramConnectView()
@@ -46,10 +46,6 @@ struct VoiceMessagesView: View {
                         }
                     }
                 }.buttonStyle(DictationButton())
-            }
-            DictationCard {
-                Text("Model").font(.headline)
-                VoiceMessagesModelPicker()
             }
         }
         .task { await account.refresh() }
@@ -120,27 +116,34 @@ struct VoiceMessagesModelPicker: View {
     @ObservedObject private var account = VoiceMessagesAccount.shared
 
     var body: some View {
-        ForEach(VoiceMessagesModel.allCases) { model in
+        if account.models.isEmpty {
+            Button(dictateText("Load models", "Загрузить модели")) { Task { await account.refreshModels() } }
+                .buttonStyle(DictationButton())
+        }
+        ForEach(account.models) { model in
             Button {
                 account.model = model
             } label: {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: account.model == model ? "largecircle.fill.circle" : "circle")
-                        .foregroundStyle(account.model == model ? AppTheme.Accent.primary : AppTheme.Text.secondary)
+                        .foregroundStyle(account.model == model ? DictationPalette.blue : DictationPalette.secondary)
                         .font(.body)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.rawValue.capitalized).font(.system(size: 14, weight: .semibold))
-                        Text(model.summary)
-                            .font(.system(size: 13))
-                            .foregroundStyle(DictationPalette.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        Text(model.title).font(.system(size: 14, weight: .semibold))
+                        if let description = model.description {
+                            Text(description)
+                                .font(.system(size: 13))
+                                .foregroundStyle(DictationPalette.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
+                .padding(.vertical, 2)
                 .contentShape(Rectangle())
-                .padding(.vertical, 4)
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(account.model == model ? .isSelected : [])
         }
     }
 }
@@ -227,23 +230,6 @@ struct VoiceMessagesDashboardCard: View {
         .padding(16)
         .appGroupedCard()
         .task { await account.refresh() }
-    }
-}
-
-/// Brand mark at the top of the sidebar, in place of VoiceInk's search field.
-struct VoiceMessagesSidebarHeader: View {
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable()
-                .frame(width: 30, height: 30)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Voice Messages").font(.headline)
-                Text("Dictate").font(.subheadline).foregroundStyle(AppTheme.Text.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

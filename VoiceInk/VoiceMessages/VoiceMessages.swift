@@ -23,52 +23,32 @@ enum VoiceMessages {
     static let transcriptionTimeout = 900
 }
 
-enum VoiceMessagesModel: String, CaseIterable, Identifiable {
-    case fast
-    case smart
+/// One VoiceInk provider and Keychain entry. The server's model ID travels with each job.
+struct VoiceMessagesModel: Codable, Hashable, Identifiable {
+    static let providerID = UUID(uuidString: "5F1E0000-0000-4000-8000-00000000FA57")!
+    static let oldSmartID = UUID(uuidString: "5F1E0000-0000-4000-8000-0000000005A7")!
+    static let selectionKey = "Custom:\(providerID.uuidString)"
 
-    var id: String { rawValue }
+    let id: String
+    var displayName: String?
+    var emoji: String?
+    var description: String?
+    var minutesMultiplier: Double?
+    var maxFileSizeBytes: Int?
+    var maxDurationSeconds: Double?
 
-    /// Fixed ids of the two custom transcription models this app installs.
-    var modelID: UUID {
-        switch self {
-        case .fast: UUID(uuidString: "5F1E0000-0000-4000-8000-00000000FA57")!
-        case .smart: UUID(uuidString: "5F1E0000-0000-4000-8000-0000000005A7")!
-        }
-    }
+    var name: String { displayName ?? id }
+    var title: String { [emoji, name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
 
-    var selectionKey: String { "Custom:\(modelID.uuidString)" }
-
-    var title: String {
-        switch self {
-        case .fast: String(localized: "⚡ fast")
-        case .smart: String(localized: "🧠 smart")
-        }
-    }
-
-    var summary: String {
-        switch self {
-        case .fast:
-            String(localized: "Very fast, great for Russian and 90+ languages. The same model as in the bot.")
-        case .smart:
-            String(localized: "Most accurate, for complex technical dictation and AI agents. Uses minutes 6× faster.")
-        }
-    }
-
-    init?(selectionKey: String?) {
-        guard let model = Self.allCases.first(where: { $0.selectionKey == selectionKey }) else { return nil }
-        self = model
+    struct Catalog: Decodable {
+        let data: [VoiceMessagesModel]
     }
 
     var customModel: CustomCloudModel {
         CustomCloudModel(
-            id: modelID,
-            name: "voice-messages-\(rawValue)",
-            displayName: "Voice Messages \(rawValue)",
-            description: summary,
-            // Requests go through VoiceMessagesAPI; this GeoDNS address only serves VoiceInk code that calls it directly.
-            apiEndpoint: "https://api.voicebot.avatarify.ai/v1/audio/transcriptions",
-            modelName: rawValue
+            id: Self.providerID, name: "voice-messages", displayName: "Voice Messages \(name)",
+            description: description ?? "", apiEndpoint: "https://api.voicebot.avatarify.ai/v1/audio/transcriptions",
+            modelName: id
         )
     }
 }
@@ -140,13 +120,22 @@ enum VoiceMessagesAPI {
 enum VoiceMessagesAPIError: LocalizedError {
     case invalidKey
     case outOfMinutes
-    case busy
+    case busy, rateLimited, tooLarge, tooLong
 
-    init?(statusCode: Int) {
+    init?(statusCode: Int, data: Data) {
         switch statusCode {
         case 401: self = .invalidKey
         case 402: self = .outOfMinutes
-        case 429: self = .busy
+        case 413: self = .tooLarge
+        case 400, 429:
+            struct Failure: Decodable {
+                struct Detail: Decodable { let code: String }
+                let error: Detail
+            }
+            let code = try? JSONDecoder().decode(Failure.self, from: data).error.code
+            if statusCode == 429 { self = code == "rate_limit_exceeded" ? .rateLimited : .busy }
+            else if code == "audio_too_long" { self = .tooLong }
+            else { return nil }
         default: return nil
         }
     }
@@ -158,7 +147,13 @@ enum VoiceMessagesAPIError: LocalizedError {
         case .outOfMinutes:
             String(localized: "You're out of minutes. Top up in @my_voice_messages_bot.")
         case .busy:
-            String(localized: "The previous dictation is still being transcribed. Try again in a moment.")
+            dictateText("Transcription is busy. Please try again shortly.", "Сервис распознавания занят. Попробуйте чуть позже.")
+        case .rateLimited:
+            dictateText("Too many requests at once. Try again shortly.", "Слишком много запросов одновременно. Попробуйте чуть позже.")
+        case .tooLarge:
+            dictateText("This audio exceeds the file size limit.", "Размер записи превышает допустимый.")
+        case .tooLong:
+            dictateText("This recording is too long for the selected model.", "Запись слишком длинная для выбранной модели.")
         }
     }
 }

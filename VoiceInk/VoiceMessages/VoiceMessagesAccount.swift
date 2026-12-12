@@ -26,36 +26,50 @@ final class VoiceMessagesAccount: ObservableObject {
     @Published private(set) var apiKey: String
     @Published private(set) var keyStatus: KeyStatus
     @Published private(set) var balance: Balance? = nil
+    @Published private(set) var models: [VoiceMessagesModel]
     @Published var model: VoiceMessagesModel {
-        didSet { applyModel() }
+        didSet {
+            UserDefaults.standard.set(model.id, forKey: Self.selection)
+            installProvider()
+        }
     }
 
+    private static let selection = "DictateModelID"
+    private static let catalog = "DictateModels"
     private let logger = Logger(subsystem: "com.prakashjoshipax.voiceink", category: "VoiceMessages")
 
     private init() {
-        let key = APIKeyManager.shared.getCustomModelAPIKey(forModelId: VoiceMessagesModel.fast.modelID) ?? ""
+        let key = APIKeyManager.shared.getCustomModelAPIKey(forModelId: VoiceMessagesModel.providerID) ?? ""
         apiKey = key
         keyStatus = key.isEmpty ? .missing : .checking
-        model =
-            VoiceMessagesModel(
-                selectionKey: ModeManager.shared.getConfiguration(with: Self.dictationModeID)?
-                    .selectedTranscriptionModelName) ?? .fast
+        let defaults = UserDefaults.standard
+        let cached = key.isEmpty ? [] : defaults.data(forKey: Self.catalog).flatMap {
+            try? JSONDecoder().decode([VoiceMessagesModel].self, from: $0)
+        } ?? []
+        models = cached
+        let old = ModeManager.shared.getConfiguration(with: Self.dictationModeID)?.selectedTranscriptionModelName
+        let id = defaults.string(forKey: Self.selection) ?? (old == "Custom:\(VoiceMessagesModel.oldSmartID.uuidString)" ? "smart" : "fast")
+        model = cached.first { $0.id == id } ?? VoiceMessagesModel(id: id)
     }
 
-    /// Installs the two Voice Messages models, the dictation mode that uses them, and the default shortcut.
-    /// Runs on every launch, before the model list loads, so a changed API URL reaches saved models.
+    private func installProvider() {
+        let manager = CustomCloudModelManager.shared
+        manager.customModels.removeAll { $0.id == VoiceMessagesModel.providerID || $0.id == VoiceMessagesModel.oldSmartID }
+        manager.customModels.append(model.customModel)
+        manager.saveCustomModels()
+    }
+
     func bootstrap() {
-        let models = CustomCloudModelManager.shared
-        models.customModels.removeAll { model in VoiceMessagesModel.allCases.contains { $0.modelID == model.id } }
-        models.customModels.append(contentsOf: VoiceMessagesModel.allCases.map(\.customModel))
-        models.saveCustomModels()
+        UserDefaults.standard.set(model.id, forKey: Self.selection)
+        installProvider()
+        Task { await refreshModels() }
 
         if ModeManager.shared.getConfiguration(with: Self.dictationModeID) == nil {
             StarterModeFactory.install(
                 kinds: [.clean],
                 provider: .openAI,
                 modelName: nil,
-                transcriptionModelName: model.selectionKey,
+                transcriptionModelName: VoiceMessagesModel.selectionKey,
                 isRealtimeTranscriptionEnabled: false
             )
         }
@@ -70,35 +84,72 @@ final class VoiceMessagesAccount: ObservableObject {
     func setKey(_ key: String) async {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard key != apiKey else { return await refresh() }
-        for model in VoiceMessagesModel.allCases {
-            if key.isEmpty {
-                APIKeyManager.shared.deleteCustomModelAPIKey(forModelId: model.modelID)
-            } else {
-                APIKeyManager.shared.saveCustomModelAPIKey(key, forModelId: model.modelID)
-            }
+        let keys = APIKeyManager.shared
+        keys.deleteCustomModelAPIKey(forModelId: VoiceMessagesModel.oldSmartID)
+        if key.isEmpty {
+            keys.deleteCustomModelAPIKey(forModelId: VoiceMessagesModel.providerID)
+        } else {
+            keys.saveCustomModelAPIKey(key, forModelId: VoiceMessagesModel.providerID)
         }
+        models = []
+        UserDefaults.standard.removeObject(forKey: Self.catalog)
+        model = VoiceMessagesModel(id: model.id)
         apiKey = key
         balance = nil
         keyStatus = key.isEmpty ? .missing : .checking
         await refresh()
     }
 
-    /// Checks the key and loads the balance; also picks the fastest API server.
     func refresh() async {
+        async let catalog: Void = refreshModels()
+        await refreshBalance()
+        await catalog
+    }
+
+    private func fetch(_ path: String, key: String) async throws -> VoiceMessagesAPI.Response {
+        try await VoiceMessagesAPI.race { server in
+            var request = URLRequest(url: server.appendingPathComponent(path), timeoutInterval: 15)
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
+            defer { session.finishTasksAndInvalidate() }
+            let (data, response) = try await session.data(for: request)
+            return (data, (response as! HTTPURLResponse).statusCode)
+        }
+    }
+
+    func refreshModels() async {
+        let key = apiKey
+        guard !key.isEmpty else { return }
+        do {
+            let (data, status) = try await fetch("v1/models", key: key)
+            guard key == apiKey, status == 200 else { return }
+            let decoder = JSONDecoder()
+            decoder.keyDecodingStrategy = .convertFromSnakeCase
+            let catalog = try decoder.decode(VoiceMessagesModel.Catalog.self, from: data).data
+            guard let first = catalog.first else { return }
+            if catalog != models {
+                models = catalog
+                UserDefaults.standard.set(try JSONEncoder().encode(catalog), forKey: Self.catalog)
+            }
+            let selected = catalog.first { $0.id == model.id } ?? first
+            if selected != model { model = selected }
+        } catch {
+            if !Task.isCancelled { logger.error("Could not load the Voice Messages model catalog") }
+        }
+    }
+
+    func multiplier(for mode: VoiceMessagesModel) -> Double? {
+        mode.minutesMultiplier ?? (mode.id == "smart" ? balance?.smartMultiplier : mode.id == "fast" ? 1 : nil)
+    }
+
+    func refreshBalance() async {
         let key = apiKey
         guard !key.isEmpty else {
             keyStatus = .missing
             return
         }
         do {
-            let (data, status) = try await VoiceMessagesAPI.race { server in
-                var request = URLRequest(url: server.appendingPathComponent("v1/balance"), timeoutInterval: 15)
-                request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-                let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
-                defer { session.finishTasksAndInvalidate() }
-                let (data, response) = try await session.data(for: request)
-                return (data, (response as! HTTPURLResponse).statusCode)
-            }
+            let (data, status) = try await fetch("v1/balance", key: key)
             guard key == apiKey else { return }
             switch status {
             case 200:
@@ -114,7 +165,7 @@ final class VoiceMessagesAccount: ObservableObject {
                 keyStatus = .unreachable
             }
         } catch {
-            guard key == apiKey else { return }
+            guard !Task.isCancelled, key == apiKey else { return }
             logger.error("Balance request failed: \(error.localizedDescription, privacy: .public)")
             keyStatus = .unreachable
         }
@@ -127,7 +178,7 @@ final class VoiceMessagesAccount: ObservableObject {
     private func applyModel() {
         let modes = ModeManager.shared
         guard var config = modes.getConfiguration(with: Self.dictationModeID) else { return }
-        config.selectedTranscriptionModelName = model.selectionKey
+        config.selectedTranscriptionModelName = VoiceMessagesModel.selectionKey
         config.isRealtimeTranscriptionEnabled = false
         config.isAIEnhancementEnabled = false
         config.isEnabled = true

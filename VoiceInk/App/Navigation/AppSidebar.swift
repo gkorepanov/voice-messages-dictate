@@ -6,7 +6,7 @@ enum SidebarLayout {
     static let horizontalInset: CGFloat = 10
     /// Clears the traffic lights, which sit over the sidebar in a hidden-title-bar window.
     static let topInset: CGFloat = 40
-    static let rowSpacing: CGFloat = 3
+    static let rowSpacing: CGFloat = VoiceMessages.simplifiedUI ? 5 : 3
     static let bottomInset: CGFloat = 14
     static let rowHeight: CGFloat = 38
     static let rowRadius: CGFloat = AppTheme.Radius.medium
@@ -30,10 +30,19 @@ struct AppSidebar: View {
     var body: some View {
         VStack(spacing: 0) {
             if VoiceMessages.simplifiedUI {
-                VoiceMessagesSidebarHeader()
-                    .padding(.horizontal, SidebarLayout.horizontalInset + 6)
-                    .padding(.top, SidebarLayout.topInset)
-                    .padding(.bottom, 16)
+                HStack(spacing: 9) {
+                    Image("DictateMark").resizable().interpolation(.high).frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Voice Messages").font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(DictationPalette.ink)
+                        Text("Dictate").font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(DictationPalette.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 15)
+                .padding(.top, SidebarLayout.topInset + 4)
+                .padding(.bottom, 24)
             } else {
                 SidebarSearchField(
                     text: $searchText,
@@ -50,7 +59,12 @@ struct AppSidebar: View {
         }
         .frame(width: SidebarLayout.width)
         .frame(maxHeight: .infinity)
-        .background(SidebarBackground())
+        .background {
+            if VoiceMessages.simplifiedUI {
+                DictationPalette.surface
+                    .overlay(alignment: .trailing) { DictationPalette.blue.opacity(0.08).frame(width: 1) }
+            } else { SidebarBackground() }
+        }
         .overlay(alignment: .top) {
             titleBarStrip
         }
@@ -103,6 +117,9 @@ struct AppSidebar: View {
     private func rows(_ items: [ViewType]) -> some View {
         VStack(spacing: SidebarLayout.rowSpacing) {
             ForEach(items) { viewType in
+                if VoiceMessages.simplifiedUI, viewType == .audio {
+                    Divider().padding(.horizontal, 12).padding(.vertical, 10)
+                }
                 SidebarRow(
                     viewType: viewType,
                     isSelected: !isSearching && selectedView == viewType
@@ -157,7 +174,7 @@ struct AppSidebar: View {
         case "None":
             break
         default:
-            window.performZoom(nil)
+            if !VoiceMessages.simplifiedUI { window.performZoom(nil) }
         }
     }
 }
@@ -196,6 +213,8 @@ private struct SidebarBackground: View {
 extension ViewType {
     var title: LocalizedStringKey {
         switch self {
+        case .voiceMessages:
+            return LocalizedStringKey(dictateText("Account", "Аккаунт"))
         case .transcribeAudio:
             return "Transcribe"
         default:
@@ -229,6 +248,8 @@ extension ViewType {
 
     var displayName: String {
         switch self {
+        case .voiceMessages:
+            return dictateText("Account", "Аккаунт")
         case .transcribeAudio:
             return NSLocalizedString("Transcribe", comment: "Sidebar item")
         default:
@@ -260,15 +281,15 @@ extension ViewType {
 
     var icon: String {
         switch self {
-        case .dashboard: return "gauge.medium"
-        case .voiceMessages: return "paperplane.fill"
+        case .dashboard: return "house"
+        case .voiceMessages: return "person.crop.circle"
         case .transcribeAudio: return "waveform.path"
-        case .history: return "doc.text.fill"
+        case .history: return "clock.arrow.circlepath"
         case .models: return "cpu"
         case .modes: return "sparkles.square.fill.on.square"
-        case .audio: return "mic.fill"
+        case .audio: return "waveform"
         case .dictionary: return "text.book.closed.fill"
-        case .settings: return "gearshape.fill"
+        case .settings: return "gearshape"
         case .license: return "checkmark.seal.fill"
         }
     }
@@ -281,6 +302,8 @@ private struct SidebarRow: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @State private var hovered = false
+
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: SidebarLayout.rowRadius, style: .continuous)
     }
@@ -291,32 +314,53 @@ private struct SidebarRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 9) {
-                SidebarIconTile(systemName: viewType.icon, background: viewType.sidebarTint)
-                    .accessibilityHidden(true)
+            if VoiceMessages.simplifiedUI {
+                HStack(spacing: 12) {
+                    Image(systemName: viewType.icon)
+                        .font(.system(size: 17, weight: .medium))
+                        .frame(width: 22)
+                        .foregroundStyle(isSelected ? DictationPalette.blue : DictationPalette.secondary)
+                        .accessibilityHidden(true)
+                    Text(viewType.title)
+                        .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? DictationPalette.blue : DictationPalette.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 13)
+                .frame(height: 42)
+                .background(isSelected ? DictationPalette.tint : hovered ? DictationPalette.canvas : .clear,
+                            in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle())
+                .onHover { hovered = $0 }
+            } else {
+                HStack(spacing: 9) {
+                    SidebarIconTile(systemName: viewType.icon, background: viewType.sidebarTint)
+                        .accessibilityHidden(true)
 
-                Text(viewType.title)
-                    .font(.body.weight(isSelected ? .semibold : .medium))
-                    .lineLimit(1)
+                    Text(viewType.title)
+                        .font(.body.weight(isSelected ? .semibold : .medium))
+                        .lineLimit(1)
 
-                Spacer(minLength: 0)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(isSelected ? selectedForegroundColor : AppTheme.Text.primary)
+                .padding(.leading, 8)
+                .padding(.trailing, 10)
+                .frame(height: SidebarLayout.rowHeight)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    shape
+                        .fill(isSelected ? AppTheme.Accent.primary : .clear)
+                        .overlay {
+                            shape.strokeBorder(
+                                isSelected ? selectedForegroundColor.opacity(0.18) : .clear,
+                                lineWidth: 1
+                            )
+                        }
+                }
+                .contentShape(shape)
             }
-            .foregroundStyle(isSelected ? selectedForegroundColor : AppTheme.Text.primary)
-            .padding(.leading, 8)
-            .padding(.trailing, 10)
-            .frame(height: SidebarLayout.rowHeight)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                shape
-                    .fill(isSelected ? AppTheme.Accent.primary : .clear)
-                    .overlay {
-                        shape.strokeBorder(
-                            isSelected ? selectedForegroundColor.opacity(0.18) : .clear,
-                            lineWidth: 1
-                        )
-                    }
-            }
-            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .help(viewType.title)
@@ -371,6 +415,8 @@ private struct SidebarSearchField: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let height: CGFloat = 34
+
+    @State private var hovered = false
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: SidebarLayout.rowRadius, style: .continuous)

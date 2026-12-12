@@ -2,11 +2,14 @@ import AppKit
 import SwiftUI
 
 enum AppWindowLayout {
-    static let minimumWidth: CGFloat = 1040
-    static let minimumHeight: CGFloat = 640
-    /// First-launch size, shrunk to fit small screens; after that the window keeps its last size.
-    static let defaultWidth: CGFloat = 1180
-    static let defaultHeight: CGFloat = 800
+    static let defaultWidth: CGFloat = VoiceMessages.simplifiedUI ? 884 : 1180
+    static let defaultHeight: CGFloat = VoiceMessages.simplifiedUI ? min(720, NSScreen.main?.visibleFrame.height ?? 720) : 800
+    static let minimumWidth: CGFloat = VoiceMessages.simplifiedUI ? defaultWidth : 1040
+    static let minimumHeight: CGFloat = VoiceMessages.simplifiedUI ? defaultHeight : 640
+    static let maximumWidth: CGFloat = VoiceMessages.simplifiedUI ? defaultWidth : .infinity
+    // NSHostingView adds the title bar safe area to the SwiftUI content height.
+    static let minimumContentHeight: CGFloat = VoiceMessages.simplifiedUI ? defaultHeight - 32 : minimumHeight
+    static let maximumContentHeight: CGFloat = VoiceMessages.simplifiedUI ? minimumContentHeight : .infinity
 }
 
 enum AppWindowID {
@@ -87,12 +90,19 @@ class WindowManager: NSObject {
         window.backgroundColor = .clear
         window.isReleasedWhenClosed = false
         window.title = "VoiceInk"
-        window.collectionBehavior = [.fullScreenPrimary]
+        window.collectionBehavior = VoiceMessages.simplifiedUI ? [.fullScreenNone] : [.fullScreenPrimary]
         window.level = .normal
         window.isOpaque = false
         window.isMovableByWindowBackground = false
         window.minSize = NSSize(width: AppWindowLayout.minimumWidth, height: AppWindowLayout.minimumHeight)
-        window.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        if VoiceMessages.simplifiedUI {
+            window.styleMask.remove(.resizable)
+            window.standardWindowButton(.zoomButton)?.isEnabled = false
+            window.maxSize = window.minSize
+            window.title = VoiceMessages.appName
+        } else {
+            window.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        }
         window.setFrameAutosaveName(Self.mainWindowAutosaveName)
         applyInitialPlacementIfNeeded(to: window)
         registerMainWindowIfNeeded(window)
@@ -160,10 +170,10 @@ class WindowManager: NSObject {
         var width = current.width
         var height = current.height
 
-        if useDefaultSize || width < AppWindowLayout.minimumWidth {
+        if VoiceMessages.simplifiedUI || useDefaultSize || width < AppWindowLayout.minimumWidth {
             width = AppWindowLayout.defaultWidth
         }
-        if useDefaultSize {
+        if VoiceMessages.simplifiedUI || useDefaultSize {
             height = AppWindowLayout.defaultHeight
         }
         height = max(height, AppWindowLayout.minimumHeight)

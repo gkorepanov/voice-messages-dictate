@@ -5,7 +5,7 @@ class OpenAICompatibleTranscriptionService {
         audioURL: URL, model: CustomCloudModel, context: TranscriptionRequestContext, timeout: TimeInterval,
         prepared: Bool = false, accountKey: String? = nil, surroundingContext: String? = nil
     ) async throws -> String {
-        let isVoiceMessages = VoiceMessagesModel.allCases.contains { $0.modelID == model.id }
+        let isVoiceMessages = model.id == VoiceMessagesModel.providerID
         let apiKey = model.apiKey
         if isVoiceMessages && (apiKey.isEmpty || (accountKey != nil && accountKey != apiKey)) {
             throw VoiceMessagesAPIError.invalidKey
@@ -37,11 +37,11 @@ class OpenAICompatibleTranscriptionService {
 
         let (data, status): VoiceMessagesAPI.Response
         if isVoiceMessages {
-            defer { Task { @MainActor in await VoiceMessagesAccount.shared.refresh() } }
+            defer { Task { @MainActor in await VoiceMessagesAccount.shared.refreshBalance() } }
             (data, status) = try await VoiceMessagesAPI.failover {
                 try await upload(to: $0.appendingPathComponent("v1/audio/transcriptions"))
             }
-            if let error = VoiceMessagesAPIError(statusCode: status) { throw error }
+            if let error = VoiceMessagesAPIError(statusCode: status, data: data) { throw error }
         } else {
             guard let url = URL(string: model.apiEndpoint) else {
                 throw NSError(

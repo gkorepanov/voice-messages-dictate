@@ -46,7 +46,7 @@ struct DictationStream {
          ocr: Task<String?, Never>? = nil,
          checkpoint: @escaping @MainActor (DictationProgress) throws -> Void) {
         self.mode = mode
-        self.progress = resume ?? DictationProgress(model: mode.rawValue)
+        self.progress = resume ?? DictationProgress(model: mode.id)
         self.manual = manual
         self.accountKey = accountKey
         self.ocr = ocr
@@ -171,6 +171,12 @@ struct DictationStream {
         if !keep.isEmpty {
             let url = try VoiceMessagesUploadAudio.encode(audio, ranges: keep)
             defer { try? FileManager.default.removeItem(at: url) }
+            if let limit = mode.maxFileSizeBytes, try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0 > limit {
+                throw VoiceMessagesAPIError.tooLarge
+            }
+            if let limit = mode.maxDurationSeconds, Double(keep.reduce(0) { $0 + $1.count }) > limit * Double(Self.rate) {
+                throw VoiceMessagesAPIError.tooLong
+            }
             let windowText = await ocr?.value
             try Task.checkCancellation()
             text = try await OpenAICompatibleTranscriptionService().transcribe(

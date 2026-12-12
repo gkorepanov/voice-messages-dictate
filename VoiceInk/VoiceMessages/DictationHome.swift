@@ -13,9 +13,9 @@ struct DictationRetryButtons: View {
         let remaining = max(0, row.duration - Double(progress?.end ?? 0) / 16000)
         let duration = sent > 0 ? sent + remaining : row.duration
         VStack(alignment: .leading, spacing: 7) {
-            if let progress, let mode = VoiceMessagesModel(rawValue: progress.model),
+            if let progress, let mode = account.models.first(where: { $0.id == progress.model }),
                progress.sent > 0, remaining > 0.1 {
-                Button(dictateText("Continue ", "Продолжить ") + mode.rawValue.capitalized + cost(remaining, mode)) {
+                Button(dictateText("Continue ", "Продолжить ") + mode.name + cost(remaining, mode)) {
                     engine.dictations.retry(row, mode: mode, resume: true)
                 }.buttonStyle(.borderedProminent)
             }
@@ -29,16 +29,20 @@ struct DictationRetryButtons: View {
     }
 
     @ViewBuilder private func actions(_ duration: Double) -> some View {
-        Button(dictateText("Retry Fast", "Повторить Fast") + cost(duration, .fast)) {
-            engine.dictations.retry(row, mode: .fast)
+        ForEach(account.models) { mode in
+            let action = mode.id == "smart" ? dictateText("Improve with ", "Улучшить через ") : dictateText("Retry ", "Повторить ")
+            Button(action + mode.name + cost(duration, mode)) {
+                engine.dictations.retry(row, mode: mode)
+            }
         }
-        Button(dictateText("Improve with Smart", "Улучшить через Smart") + cost(duration, .smart)) {
-            engine.dictations.retry(row, mode: .smart)
+        if account.models.isEmpty {
+            Button(dictateText("Load models", "Загрузить модели")) { Task { await account.refreshModels() } }
         }
     }
 
     private func cost(_ seconds: Double, _ mode: VoiceMessagesModel) -> String {
-        let minutes = seconds * (mode == .smart ? account.balance?.smartMultiplier ?? 6 : 1) / 60
+        guard let factor = account.multiplier(for: mode) else { return "" }
+        let minutes = seconds * factor / 60
         let value = (ceil(minutes * 10) / 10).formatted(.number.precision(.fractionLength(0...1)))
         return " · ≈\(value)" + dictateText(" min", " мин")
     }
@@ -71,6 +75,12 @@ struct DictationHome: View {
                 permissions.buttonStyle(DictationButton())
             }
             DictationCard { controls }
+            if !account.apiKey.isEmpty {
+                DictationCard {
+                    Text(dictateText("Model", "Модель")).fontWeight(.semibold)
+                    VoiceMessagesModelPicker()
+                }
+            }
             DictationCard { lastRecording }
             DictationCard { DictationChart(rows: recent) }
         }
@@ -87,13 +97,17 @@ struct DictationHome: View {
     private var header: some View {
         Button { editingShortcut = true } label: {
             HStack(spacing: 10) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 50, height: 50)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(instruction.title).font(.system(size: 19, weight: .semibold))
                     Text(instruction.hint).font(.system(size: 13)).foregroundStyle(DictationPalette.secondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Image(systemName: "keyboard").font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(DictationPalette.blue).frame(width: 40, height: 34)
+                    .background(DictationPalette.surface, in: RoundedRectangle(cornerRadius: 10))
             }
+            .padding(.horizontal, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -150,13 +164,6 @@ struct DictationHome: View {
 
     @ViewBuilder private var controls: some View {
         HStack(spacing: 12) {
-            Menu {
-                Picker("Model", selection: $account.model) {
-                    ForEach(VoiceMessagesModel.allCases) { mode in Text(mode.rawValue.capitalized).tag(mode) }
-                }.pickerStyle(.inline)
-            } label: {
-                selection(account.model.rawValue.capitalized)
-            }.fixedSize()
             let active = devices.getCurrentDevice()
             Menu {
                 Button(dictateText("System default", "Системный")) { devices.selectInputMode(.systemDefault) }
@@ -178,14 +185,17 @@ struct DictationHome: View {
         .menuStyle(.button).menuIndicator(.hidden).buttonStyle(DictationButton())
 
         if let balance = account.balance {
-            let factor = account.model == .smart ? (balance.smartMultiplier ?? 6) : 1
-            let amount = VoiceMessagesAccount.Balance.minutes(balance.totalMinutes / factor)
-            HStack(spacing: 12) {
-                Text(dictateText("About \(amount) of dictation left", "Осталось около \(amount) диктовки"))
-                if factor != 1 {
-                    Text(dictateText("Smart · ×\(factor.formatted()) usage", "Smart · расход ×\(factor.formatted())"))
-                        .font(.system(size: 13)).foregroundStyle(DictationPalette.secondary)
+            if let factor = account.multiplier(for: account.model), factor > 0 {
+                let amount = VoiceMessagesAccount.Balance.minutes(balance.totalMinutes / factor)
+                HStack(spacing: 12) {
+                    Text(dictateText("About \(amount) of dictation left", "Осталось около \(amount) диктовки"))
+                    if factor != 1 {
+                        Text(account.model.name + dictateText(" · ×\(factor.formatted()) usage", " · расход ×\(factor.formatted())"))
+                            .font(.system(size: 13)).foregroundStyle(DictationPalette.secondary)
+                    }
                 }
+            } else {
+                Text(balance.summary)
             }
         } else if account.apiKey.isEmpty || account.keyStatus == .invalid {
             Button(dictateText("Connect Telegram", "Подключить Telegram")) { navigation.navigate(to: .voiceMessages) }
