@@ -3,6 +3,14 @@
     <channel>
         <title>Voice Messages Dictate</title>
         <item>
+            <title>1.3</title>
+            <pubDate>Sat, 12 Dec 2026 02:36:34 GMT</pubDate>
+            <sparkle:version>35</sparkle:version>
+            <sparkle:shortVersionString>1.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.3/VoiceMessagesDictate-1.3.dmg" sparkle:edSignature="z2dBBD2/AWWpY61O7FsA9l1S9hjy338u3KQHvOyOQw8V0Wikng1MBFuS67iPTUojxu1phRBd+HdhLgBqwF+iAA==" length="12107040" type="application/octet-stream"/>
+        </item>
+        <item>
             <title>1.2</title>
             <pubDate>Fri, 11 Dec 2026 22:09:54 GMT</pubDate>
             <sparkle:version>23</sparkle:version>
