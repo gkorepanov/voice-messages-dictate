@@ -164,8 +164,8 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Toggle(dictateText("Use active window text (OCR)", "Текст активного окна (OCR)"), isOn: $dictateOCR)
                         Text(dictateText(
-                            "At the start of dictation, your Mac reads the active window. All recognized text, including private messages, goes to Voice Messages with each audio part. The screenshot stays on this Mac.",
-                            "В начале диктовки Mac читает активное окно. Весь распознанный текст, включая личные сообщения, отправляется в Voice Messages с каждой частью аудио. Снимок остаётся на Mac."
+                            "All recognized text goes to Voice Messages for better transcription using on-screen context. The screenshot is instantly deleted.",
+                            "Весь распознанный текст отправляется в Voice Messages, чтобы точнее распознать речь с учётом контекста на экране. Снимок экрана сразу удаляется."
                         )).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         if dictateOCR && !screenGranted {
                             Button(dictateText("Allow screen recording in System Settings", "Разрешить запись экрана в настройках macOS")) {
