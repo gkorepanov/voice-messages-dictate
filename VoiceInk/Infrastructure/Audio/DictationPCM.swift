@@ -69,17 +69,22 @@ final class DictationPCM {
 /// Fixed PCM header makes a recording recoverable from the file length after an interrupted close.
 final class CaptureWAV {
     let file: FileHandle
+    private let previousBytes: Int
+    /// The meter and watchdog count only samples from this microphone start.
     private(set) var bytes = 0
     static let headerBytes = 44
 
-    init(_ url: URL) throws {
-        try Self.header(0).write(to: url, options: .withoutOverwriting)
+    init(_ url: URL, appendingAfter frames: Int = 0) throws {
+        previousBytes = frames * 2
+        if frames == 0 { try Self.header(0).write(to: url, options: .withoutOverwriting) }
         file = try FileHandle(forWritingTo: url)
-        try file.seekToEnd()
+        guard try file.seekToEnd() == UInt64(Self.headerBytes + previousBytes) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
     }
 
     func append(_ data: Data) throws {
-        guard bytes + data.count <= Int(UInt32.max) - 36 else { throw CocoaError(.fileWriteOutOfSpace) }
+        guard previousBytes + bytes + data.count <= Int(UInt32.max) - 36 else { throw CocoaError(.fileWriteOutOfSpace) }
         try file.write(contentsOf: data)
         bytes += data.count
     }

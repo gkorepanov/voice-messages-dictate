@@ -158,7 +158,8 @@ final class CoreAudioRecorder: @unchecked Sendable {
 
     /// Starts recording from the specified device to the given URL (WAV format)
     func startRecording(
-        toOutputFile url: URL, deviceID: AudioDeviceID, selectedInputChannels: [UInt32]? = nil
+        toOutputFile url: URL, deviceID: AudioDeviceID, selectedInputChannels: [UInt32]? = nil,
+        appendingAfter frames: Int = 0
     ) throws {
         // Stop any existing recording
         stopRecording()
@@ -169,7 +170,7 @@ final class CoreAudioRecorder: @unchecked Sendable {
             // The output file is per recording; the AUHAL setup above is reused.
             fault.store(0, ordering: .releasing)
             framesWritten.store(0, ordering: .releasing)
-            audioFile = try CaptureWAV(url)
+            audioFile = try CaptureWAV(url, appendingAfter: frames)
             resetAudioProcessingState()
 
             try startAudioUnit()
@@ -178,7 +179,7 @@ final class CoreAudioRecorder: @unchecked Sendable {
             recordingActive.store(false, ordering: .releasing)
             let empty = audioFile?.bytes == 0
             closeOutputFile()
-            if empty { try? FileManager.default.removeItem(at: url) }
+            if empty && frames == 0 { try? FileManager.default.removeItem(at: url) }
             teardownPreparedAudioUnit()
             throw error
         }

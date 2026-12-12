@@ -9,7 +9,7 @@ final class VoiceMessagesAccount: ObservableObject {
     static let shared = VoiceMessagesAccount()
 
     enum KeyStatus: Equatable {
-        case missing, checking, valid, invalid, unreachable
+        case missing, checking, valid, invalid, denied, unreachable
     }
 
     struct Balance: Decodable, Equatable {
@@ -110,6 +110,7 @@ final class VoiceMessagesAccount: ObservableObject {
         try await VoiceMessagesAPI.race { server in
             var request = URLRequest(url: server.appendingPathComponent(path), timeoutInterval: 15)
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            request.setValue(dictateText("en", "ru"), forHTTPHeaderField: "Accept-Language")
             let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
             defer { session.finishTasksAndInvalidate() }
             let (data, response) = try await session.data(for: request)
@@ -157,9 +158,9 @@ final class VoiceMessagesAccount: ObservableObject {
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
                 balance = try decoder.decode(Balance.self, from: data)
                 keyStatus = .valid
-            case 401:
+            case 401, 403:
                 balance = nil
-                keyStatus = .invalid
+                keyStatus = status == 403 ? .denied : .invalid
             case let status:
                 logger.error("Balance request failed: status=\(status, privacy: .public)")
                 keyStatus = .unreachable

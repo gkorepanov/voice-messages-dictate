@@ -2,7 +2,7 @@ import AVFoundation
 import AppKit
 import SwiftUI
 
-/// Three steps instead of VoiceInk's onboarding: paste the key, allow permissions, try the shortcut.
+/// Finish setup only after a live dictation actually reaches the practice field.
 struct VoiceMessagesOnboardingView: View {
     @Binding var hasCompletedOnboardingV2: Bool
     @ObservedObject private var account = VoiceMessagesAccount.shared
@@ -11,6 +11,10 @@ struct VoiceMessagesOnboardingView: View {
     @State private var micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
     @State private var controlStatus = ControlPermission.status
     @State private var tryText = ""
+    @State private var expectedText: String?
+    @State private var verified = false
+    @FocusState private var practicing: Bool
+    private var permissionsGranted: Bool { micStatus == .authorized && controlStatus == .granted }
 
     private let poll = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -45,9 +49,19 @@ struct VoiceMessagesOnboardingView: View {
         }
         .padding(.horizontal, 32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task {
+            if !account.apiKey.isEmpty { await account.refresh() }
+            if account.keyStatus != .valid { step = 0 }
+            else if step == 2 && !permissionsGranted { step = 1 }
+        }
         .onReceive(poll) { _ in
             micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
             controlStatus = ControlPermission.status
+        }
+        .onChange(of: account.apiKey) { _, _ in
+            expectedText = nil
+            verified = false
+            tryText = ""
         }
     }
 
@@ -59,7 +73,10 @@ struct VoiceMessagesOnboardingView: View {
             Text(dictateText("Confirm in Telegram to use the minutes on your bot balance.", "Подтвердите вход в Telegram. Для диктовки используются минуты из бота."))
                 .foregroundStyle(AppTheme.Text.secondary)
             TelegramConnectView()
-            footer(canContinue: account.keyStatus == .valid || account.keyStatus == .unreachable) { step = 1 }
+            if account.keyStatus == .unreachable {
+                Button(dictateText("Try again", "Проверить ещё раз")) { Task { await account.refresh() } }
+            }
+            footer(canContinue: account.keyStatus == .valid) { step = 1 }
         }
     }
 
@@ -84,7 +101,7 @@ struct VoiceMessagesOnboardingView: View {
                 isGranted: controlStatus == .granted,
                 action: ControlPermission.requestAccess
             )
-            footer(canContinue: micStatus == .authorized && controlStatus == .granted, allowsSkip: true) { step = 2 }
+            footer(canContinue: permissionsGranted) { step = 2 }
         }
     }
 
@@ -107,12 +124,35 @@ struct VoiceMessagesOnboardingView: View {
                 }
             }
             TextEditor(text: $tryText)
+                .focused($practicing)
                 .font(.body)
                 .frame(height: 90)
                 .scrollContentBackground(.hidden)
                 .padding(6)
                 .background(AppTheme.Surface.textBackground, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(AppTheme.Border.control))
+                .onAppear { practicing = true }
+                .onReceive(NotificationCenter.default.publisher(for: .transcriptionCompleted)) { note in
+                    guard note.userInfo?["dictation"] as? Bool == true,
+                          let row = note.object as? Transcription, practicing else { return }
+                    expectedText = row.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                .onChange(of: tryText) { _, value in
+                    guard let expectedText, !expectedText.isEmpty, value.contains(expectedText) else { return }
+                    verified = true
+                }
+            if verified {
+                Label(dictateText("Dictation works", "Диктовка работает"), systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(AppTheme.Status.positive)
+            } else if let balance = account.balance, balance.totalMinutes <= 0 {
+                Button(dictateText("Top up in Telegram ↗", "Пополнить в Telegram ↗")) {
+                    VoiceMessagesAccount.openBot(VoiceMessages.topUpURL)
+                }
+            } else {
+                Text(dictateText("Dictate a short phrase into this field to finish setup.",
+                                 "Продиктуйте короткую фразу в это поле, чтобы завершить настройку."))
+                    .foregroundStyle(AppTheme.Text.secondary)
+            }
             HStack {
                 Button("Back") { step = 1 }.glassSecondaryButton(.large)
                 Spacer()
@@ -121,6 +161,7 @@ struct VoiceMessagesOnboardingView: View {
                     hasCompletedOnboardingV2 = true
                 }
                 .buttonStyle(VoiceMessagesButtonStyle())
+                .disabled(!verified || !permissionsGranted || account.keyStatus != .valid)
             }
         }
     }
@@ -145,15 +186,12 @@ struct VoiceMessagesOnboardingView: View {
         }
     }
 
-    private func footer(canContinue: Bool, allowsSkip: Bool = false, next: @escaping () -> Void) -> some View {
+    private func footer(canContinue: Bool, next: @escaping () -> Void) -> some View {
         HStack {
             if step > 0 {
                 Button("Back") { step -= 1 }.glassSecondaryButton(.large)
             }
             Spacer()
-            if allowsSkip && !canContinue {
-                Button("Later", action: next).glassSecondaryButton(.large)
-            }
             Button("Continue", action: next)
                 .buttonStyle(VoiceMessagesButtonStyle())
                 .disabled(!canContinue)

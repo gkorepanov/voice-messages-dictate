@@ -22,16 +22,29 @@ enum TelegramConnect {
     }
     enum Failure: Error { case denied, expired, unavailable }
 
-    static func connect(origin: URL, show: @MainActor (String, URL) -> Void) async throws -> String {
-        let url = origin.appendingPathComponent("v1/dictate/connect")
+    // Fail over only while creating the pairing. Its secret belongs to one origin.
+    private static func begin(_ session: URLSession, origins: [URL]) async throws -> (URL, Pairing) {
+        for origin in origins {
+            try Task.checkCancellation()
+            let url = origin.appendingPathComponent("v1/dictate/connect")
+            var request = URLRequest(url: url, timeoutInterval: 5)
+            request.httpMethod = "POST"
+            do {
+                let (data, response) = try await session.data(for: request)
+                guard let http = response as? HTTPURLResponse else { continue }
+                if http.statusCode == 429 { throw Failure.unavailable }
+                guard http.statusCode == 200, let pair = try? JSONDecoder().decode(Pairing.self, from: data) else { continue }
+                return (url, pair)
+            } catch is URLError { try Task.checkCancellation() }
+        }
+        throw Failure.unavailable
+    }
+
+    static func connect(origins: [URL] = VoiceMessagesAPI.servers, show: @MainActor (String, URL) -> Void) async throws -> String {
         let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
-        var request = URLRequest(url: url, timeoutInterval: 15)
-        request.httpMethod = "POST"
+        let (url, pair) = try await begin(session, origins: origins)
         let decoder = JSONDecoder()
-        let (data, response) = try await session.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure.unavailable }
-        let pair = try decoder.decode(Pairing.self, from: data)
         guard pair.start_url.scheme == "https", pair.start_url.host == "t.me",
               pair.start_url.user == nil, pair.start_url.password == nil,
               pair.code.count == 6, pair.code.allSatisfy({ $0.isASCII && $0.isNumber }),
@@ -39,7 +52,8 @@ enum TelegramConnect {
         let deadline = ContinuousClock.now.advanced(by: .seconds(pair.expires_in))
         try Task.checkCancellation()
         await show(pair.code, pair.start_url)
-        request.url = url.appendingPathComponent("poll")
+        var request = URLRequest(url: url.appendingPathComponent("poll"))
+        request.httpMethod = "POST"
         request.setValue("Bearer " + pair.poll_secret, forHTTPHeaderField: "Authorization")
         var delay = pair.interval
         while ContinuousClock.now < deadline {
@@ -123,13 +137,12 @@ struct TelegramConnectView: View {
     }
 
     private func start() {
-        guard let origin = VoiceMessagesAPI.servers.first else { return }
         manual = false
         message = nil
         flow = Task { @MainActor in
             defer { if !Task.isCancelled { flow = nil; code = nil } }
             do {
-                let key = try await TelegramConnect.connect(origin: origin) { value, url in
+                let key = try await TelegramConnect.connect { value, url in
                     guard !Task.isCancelled else { return }
                     code = value
                     NSWorkspace.shared.open(url)

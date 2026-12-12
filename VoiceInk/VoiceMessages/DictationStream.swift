@@ -26,8 +26,7 @@ extension Transcription {
     }
 }
 
-/// Keep only the current five minutes in RAM. The open descriptor survives archival/unlink,
-/// even if this job is waiting for an earlier HTTP response.
+/// A microphone restart continues at the last committed sample in the same WAV.
 struct DictationStream {
     static let rate = 16_000
     static let interval = 300 * rate
@@ -36,6 +35,7 @@ struct DictationStream {
     private var audio: [Float] = []
     private var state = VadStreamState.initial()
     private var progress: DictationProgress
+    private let startFrame: Int
     private let mode: VoiceMessagesModel
     private let checkpoint: @MainActor (DictationProgress) throws -> Void
     private let manual: Bool
@@ -47,6 +47,7 @@ struct DictationStream {
          checkpoint: @escaping @MainActor (DictationProgress) throws -> Void) {
         self.mode = mode
         self.progress = resume ?? DictationProgress(model: mode.id)
+        self.startFrame = resume?.end ?? 0
         self.manual = manual
         self.accountKey = accountKey
         self.ocr = ocr
@@ -55,7 +56,7 @@ struct DictationStream {
 
     mutating func live(_ file: FileHandle, updates: AsyncStream<Int>) async throws {
         defer { try? file.close() }
-        try file.seek(toOffset: UInt64(CaptureWAV.headerBytes))
+        try file.seek(toOffset: UInt64(CaptureWAV.headerBytes + 2 * startFrame))
         var consumed = 0
         for await count in updates {
             while count > consumed {
@@ -104,15 +105,17 @@ struct DictationStream {
             let result = try await VoiceMessagesUploadAudio.vad.value.processStreamingChunk(frame, state: state)
             state = result.state
             frames.append((position..<end, result.probability))
-            let boundary = (position / Self.interval + 1) * Self.interval
-            if end >= boundary {
-                try await submit(through: Self.cut(frames, at: boundary))
+            if let cut = Self.nextCut(frames, from: progress.end) {
+                try await submit(through: cut)
             }
             position = end
         }
     }
 
-    static func cut(_ frames: [Frame], at boundary: Int) -> Int {
+    static func nextCut(_ frames: [Frame], from startFrame: Int) -> Int? {
+        // Measure from the last actual cut, including after a restart.
+        let boundary = startFrame + interval
+        guard let last = frames.last, last.range.upperBound >= boundary else { return nil }
         let window = (boundary - rate * 60)..<boundary
         var best = window.lowerBound..<window.lowerBound
         var start: Int?
@@ -193,7 +196,7 @@ struct DictationStream {
             return (r.lowerBound - span.lowerBound)..<(r.upperBound - span.lowerBound)
         }
         var keep = VoiceMessagesUploadAudio.keptRanges(speech: speech, total: span.count)
-        if !manual, span.lowerBound == 0, let last = speech.last, last.upperBound <= Self.rate,
+        if !manual, span.lowerBound == startFrame, let last = speech.last, last.upperBound <= Self.rate,
            Self.startImpulseOnly(audio.prefix(min(Self.rate, span.count))) {
             keep = []
         }
@@ -211,11 +214,11 @@ struct DictationStream {
             if let limit = mode.maxDurationSeconds, Double(keep.reduce(0) { $0 + $1.count }) > limit * Double(Self.rate) {
                 throw VoiceMessagesAPIError.tooLong
             }
-            let windowText = await ocr?.value
+            let windowText = mode.usesContext ? await ocr?.value : nil
             try Task.checkCancellation()
             text = try await OpenAICompatibleTranscriptionService().transcribe(
                 audioURL: url, model: mode.customModel,
-                context: .init(language: nil, prompt: progress.text),
+                context: .init(language: nil, prompt: mode.usesContext ? progress.text : nil),
                 timeout: TimeInterval(VoiceMessages.transcriptionTimeout), prepared: true, accountKey: accountKey,
                 surroundingContext: windowText)
             guard !text.allSatisfy(\.isWhitespace) else { throw CloudTranscriptionError.noTranscriptionReturned }

@@ -9,7 +9,10 @@ final class DictationQueue {
         let mode: VoiceMessagesModel
         let accountKey: String
         let previousStatus: String?
-        let updates = AsyncStream<Int>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let captureURL: URL?
+        var takes: [AsyncStream<Int>] = []
+        var frames = 0
+        var recognitionError: Error?
         var task: Task<Void, Never>?
         var ocr: Task<String?, Never>?
         var sendKey: FinishAndSendKey = .none
@@ -18,9 +21,9 @@ final class DictationQueue {
         var progress: DictationProgress?
         var canceled = false
         var stopRequested = false
-        var onStop: CheckedContinuation<Void, Never>?
 
-        init(_ row: Transcription, mode: VoiceMessagesModel) {
+        init(_ row: Transcription, mode: VoiceMessagesModel, captureURL: URL? = nil) {
+            self.captureURL = captureURL
             self.row = row
             self.mode = mode
             accountKey = mode.customModel.apiKey
@@ -30,63 +33,73 @@ final class DictationQueue {
 
     private unowned let engine: VoiceInkEngine
     private var context: ModelContext { engine.modelContext }
-    private var current: Job?
-    private var jobs: [Job] = []
+    private var active: Job?
+    private var updates: AsyncStream<Int>.Continuation?
     private var watchdog: Task<Void, Never>?
 
     init(_ engine: VoiceInkEngine) { self.engine = engine }
 
+    var elapsedSeconds: Int {
+        let written = engine.recordingState == .recording ? engine.recorder.recorder?.sampleCount ?? 0 : 0
+        return ((active?.frames ?? 0) + written) / DictationStream.rate
+    }
+
     func toggle(send: Bool) async {
         switch engine.recordingState {
-        case .idle, .transcribing: await start()
-        case .starting: current?.stopRequested = true
+        case .idle:
+            let row = Transcription(text: "", duration: 0)
+            let url = RecordingReserve.folder.appendingPathComponent(row.id.uuidString + ".wav")
+            await start(Job(row, mode: VoiceMessagesAccount.shared.model, captureURL: url))
+        case .transcribing:
+            if let active { await start(active) }
+        case .starting: active?.stopRequested = true
         case .recording: await stop(send: send)
         default: break
         }
     }
 
-    private func start() async {
-        let row = Transcription(text: "", duration: 0)
-        let job = Job(row, mode: VoiceMessagesAccount.shared.model)
-        let url = RecordingReserve.folder.appendingPathComponent(row.id.uuidString + ".wav")
+    private func start(_ job: Job) async {
+        guard let url = job.captureURL else { return }
+        let row = job.row
+        active = job
+        // Reserve the next take before the first await. Even a response arriving
+        // during microphone startup must wait for this take before pasting.
+        let take = AsyncStream<Int>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        job.takes.append(take.stream)
+        updates = take.continuation
+        job.stopRequested = false
+        job.sendKey = .none
         engine.activeRecordingStartID = row.id
-        current = job
         engine.recordingState = .starting
         do {
             try RecordingReserve.checkSpace()
             guard await AVCaptureDevice.requestAccess(for: .audio) else { throw Recorder.RecorderError.couldNotStartRecording }
             guard !job.canceled else { throw CancellationError() }
-            job.ocr = ScreenCaptureService.dictateContext()
-            try await engine.recorder.startRecording(toOutputFile: url)
+            if job.frames == 0 && job.mode.usesContext {
+                job.ocr = ScreenCaptureService.dictateContext()
+            }
+            try await engine.recorder.startRecording(toOutputFile: url, appendingAfter: job.frames)
             engine.recordedFile = url
-            row.audioFileURL = url.absoluteString
-            row.transcriptionModelName = job.mode.customModel.displayName
-            context.insert(row)
-            job.saved = persist()
-            let reader = try FileHandle(forReadingFrom: url)
-            enqueue(job, live: reader)
+            if job.frames == 0 {
+                row.audioFileURL = url.absoluteString
+                row.transcriptionModelName = job.mode.customModel.displayName
+                context.insert(row)
+                job.saved = persist()
+                recognize(job)
+            }
             engine.recordingState = .recording
-            if job.canceled { job.task?.cancel() }
             if job.canceled || job.stopRequested { await stop(send: false); return }
             SoundManager.shared.playStartSound()
             watch(job)
         } catch {
-            job.ocr?.cancel()
             if FileManager.default.fileExists(atPath: url.path) {
-                if engine.recordedFile == url { await engine.recorder.stopRecording() }
                 if row.modelContext == nil { context.insert(row) }
                 repair(row, url)
-                row.transcriptionStatus = TranscriptionStatus.failed.rawValue
-                job.saved = persist()
             }
-            if !job.canceled {
-                let reason = (error as NSError).code == NSFileWriteOutOfSpaceError
-                    ? dictateText("Not enough disk space.", "На диске мало места.")
-                    : dictateText("Couldn’t start recording. Check your microphone and permissions.", "Не удалось начать запись. Проверьте микрофон и доступ к нему.")
-                if row.duration > 0 { notify(job, reason) }
-                else { NotificationManager.shared.showNotification(title: reason, type: .error) }
-            }
-            await clearCapture()
+            job.issue = (error as NSError).code == NSFileWriteOutOfSpaceError
+                ? dictateText("Not enough disk space.", "На диске мало места.")
+                : dictateText("Couldn’t start recording. Check your microphone and permissions.", "Не удалось начать запись. Проверьте микрофон и доступ к нему.")
+            await finish(job)
         }
     }
 
@@ -96,7 +109,7 @@ final class DictationQueue {
             var changed = ContinuousClock.now
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
-                guard !Task.isCancelled, self.current === job else { return }
+                guard !Task.isCancelled, self.active === job else { return }
                 guard let recorder = self.engine.recorder.recorder else {
                     job.issue = dictateText("Microphone disconnected.", "Пропал сигнал микрофона.")
                     await self.stop(send: false)
@@ -104,7 +117,7 @@ final class DictationQueue {
                 }
                 let count = recorder.sampleCount
                 if count != last {
-                    job.updates.continuation.yield(count)
+                    updates?.yield(count)
                     last = count
                     changed = .now
                 } else if changed.duration(to: .now) > .seconds(2) {
@@ -116,7 +129,7 @@ final class DictationQueue {
     }
 
     private func stop(send: Bool) async {
-        guard let job = current, engine.recordingState == .recording, let url = engine.recordedFile else { return }
+        guard let job = active, engine.recordingState == .recording, let url = engine.recordedFile else { return }
         engine.recordingState = .busy
         watchdog?.cancel()
         watchdog = nil
@@ -135,98 +148,103 @@ final class DictationQueue {
         case .write: job.issue = dictateText("Couldn’t keep writing audio.", "Не удалось продолжить запись на диск.")
         case nil: break
         }
-        if row.duration == 0 { job.issue = dictateText("No readable audio.", "Не удалось прочитать запись.") }
-        if job.issue != nil { row.transcriptionStatus = TranscriptionStatus.failed.rawValue }
-        else if job.canceled { row.transcriptionStatus = TranscriptionStatus.canceled.rawValue }
-        job.saved = persist()
-        if let issue = job.issue {
-            job.ocr?.cancel()
-            job.task?.cancel()
-            notify(job, issue)
-        } else if !job.saved {
-            notify(job, dictateText("History unavailable.", "История недоступна."))
+        let total = Int((row.duration * Double(DictationStream.rate)).rounded())
+        if total <= job.frames && job.issue == nil {
+            job.issue = dictateText("No readable audio.", "Не удалось прочитать запись.")
         }
-        if row.duration > 0 { archive(row, url) }
-        else { RecordingReserve.prepare() }
-        job.updates.continuation.yield(Int((row.duration * 16000).rounded()))
-        job.updates.continuation.finish()
-        await clearCapture()
-    }
-
-    private func clearCapture() async {
-        current?.onStop?.resume()
-        current?.onStop = nil
-        current = nil
+        let captured = total - job.frames
+        job.frames = total
+        job.saved = persist()
         engine.activeRecordingStartID = nil
         engine.recordedFile = nil
-        await updatePanel()
-    }
-
-    private func updatePanel() async {
-        guard current == nil else { return }
-        let pending = jobs.contains { !$0.canceled && $0.issue == nil }
-        engine.recordingState = pending ? .transcribing : .idle
-        if !pending { await engine.recorderUIManager?.dismissRecorderPanel() }
+        if job.canceled || job.issue != nil || job.recognitionError != nil {
+            await finish(job)
+            return
+        }
+        engine.recordingState = .transcribing
+        updates?.yield(captured)
+        updates?.finish()
+        updates = nil
     }
 
     func cancel() async {
-        guard let job = current ?? jobs.first(where: { !$0.canceled && $0.issue == nil }) else { return }
+        guard let job = active else { return }
         job.canceled = true
         job.ocr?.cancel()
         job.task?.cancel()
-        if job === current { await stop(send: false) }
-        else { await updatePanel() }
+        if engine.recordingState == .recording { await stop(send: false) }
+        else if updates == nil { await finish(job) }
     }
 
     func retry(_ row: Transcription, mode: VoiceMessagesModel, resume: Bool = false) {
-        guard row.availableHistoryAudioURL != nil, current?.row !== row,
-              !jobs.contains(where: { $0.row.id == row.id && !$0.canceled && $0.issue == nil }) else { return }
+        guard engine.recordingState == .idle, row.availableHistoryAudioURL != nil else { return }
         let job = Job(row, mode: mode)
         if resume, row.progress?.model == mode.id { job.progress = row.progress }
         row.transcriptionStatus = TranscriptionStatus.pending.rawValue
         job.saved = persist()
-        enqueue(job, live: nil)
-        if current == nil {
-            engine.recordingState = .transcribing
-            (engine.recorderUIManager as? RecorderUIManager)?.isRecorderPanelVisible = true
+        active = job
+        // History playback has no microphone session to extend.
+        engine.recordingState = .busy
+        (engine.recorderUIManager as? RecorderUIManager)?.isRecorderPanelVisible = true
+        recognize(job)
+    }
+
+    private func recognize(_ job: Job) {
+        job.task = Task {
+            do {
+                repeat {
+                    try Task.checkCancellation()
+                    var stream = DictationStream(
+                        mode: job.mode, resume: job.progress,
+                        manual: job.captureURL == nil && job.progress == nil,
+                        accountKey: job.accountKey, ocr: job.ocr
+                    ) { progress in
+                        try Task.checkCancellation()
+                        job.progress = progress
+                        job.row.chunkState = try JSONEncoder().encode(progress)
+                        if job.previousStatus != TranscriptionStatus.completed.rawValue { job.row.text = progress.text }
+                        try self.context.save()
+                    }
+                    if let url = job.captureURL {
+                        let samples = job.takes.removeFirst()
+                        try await stream.live(FileHandle(forReadingFrom: url), updates: samples)
+                    } else if let url = job.row.availableHistoryAudioURL {
+                        try await stream.replay(url)
+                    } else { throw CocoaError(.fileNoSuchFile) }
+                } while !job.takes.isEmpty
+            } catch {
+                // A failed request never stops an active microphone.
+                guard active === job else { return }
+                job.recognitionError = error
+                if updates != nil { return }
+            }
+            await finish(job)
         }
     }
 
-    private func enqueue(_ job: Job, live: FileHandle?) {
-        let previous = jobs.last?.task
-        jobs.append(job)
-        job.task = Task {
-            await previous?.value
-            var stream = DictationStream(mode: job.mode, resume: job.progress, manual: live == nil,
-                                          accountKey: job.accountKey, ocr: job.ocr) { progress in
-                job.progress = progress
-                job.row.chunkState = try JSONEncoder().encode(progress)
-                if job.previousStatus != TranscriptionStatus.completed.rawValue { job.row.text = progress.text }
-                try self.context.save()
+    private func finish(_ job: Job) async {
+        guard active === job else { return }
+        active = nil
+        engine.recordingState = .busy
+        engine.activeRecordingStartID = nil
+        engine.recordedFile = nil
+        if job.issue != nil || job.canceled { job.task?.cancel() }
+        job.task = nil
+        job.ocr?.cancel()
+        updates?.finish()
+        updates = nil
+        let row = job.row
+        if !row.isDeleted, row.modelContext != nil {
+            if let url = job.captureURL {
+                if row.duration > 0 { archive(row, url) }
+                else { RecordingReserve.prepare() }
             }
-            var failure: Error?
-            do {
-                try Task.checkCancellation()
-                if let live { try await stream.live(live, updates: job.updates.stream) }
-                else if let url = job.row.availableHistoryAudioURL { try await stream.replay(url) }
-                else { throw CocoaError(.fileNoSuchFile) }
-            } catch {
-                failure = error
-            }
-            // A network error must never stop the microphone or release the FIFO early.
-            if self.current === job {
-                await withCheckedContinuation { job.onStop = $0 }
-            }
-            if !job.row.isDeleted, job.row.modelContext != nil,
-               !self.jobs.contains(where: { $0 !== job && $0.row === job.row && !$0.canceled && $0.issue == nil }) {
-                await self.complete(job, error: failure, paste: live != nil)
-            }
-            job.ocr?.cancel()
-            job.ocr = nil
-            self.jobs.removeAll { $0 === job }
-            job.task = nil
-            await self.updatePanel()
+            await complete(job, error: job.recognitionError, paste: job.captureURL != nil)
+        } else if let issue = job.issue, !job.canceled {
+            NotificationManager.shared.showNotification(title: issue, type: .error)
         }
+        engine.recordingState = .idle
+        await engine.recorderUIManager?.dismissRecorderPanel()
     }
 
     private func complete(_ job: Job, error: Error?, paste: Bool) async {
@@ -241,8 +259,10 @@ final class DictationQueue {
                 row.transcriptionStatus = (job.issue == nil && error == nil ? TranscriptionStatus.silence : .failed).rawValue
             }
             job.saved = persist()
-            guard job.issue == nil, !job.canceled else { return }
-            if let error {
+            guard !job.canceled else { return }
+            if let issue = job.issue {
+                notify(job, issue)
+            } else if let error {
                 let reason: String
                 if let api = error as? VoiceMessagesAPIError { reason = api.localizedDescription }
                 else if let network = error as? URLError, [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet, .dnsLookupFailed].contains(network.code) {
@@ -251,7 +271,7 @@ final class DictationQueue {
                     reason = dictateText("Couldn’t get the text. Minutes may have been used.", "Не удалось получить текст. Минуты могли списаться.")
                 }
                 notify(job, reason)
-            } else if current == nil, jobs.last === job {
+            } else {
                 DictationHUD.current?.showNoVoice()
             }
             return
@@ -265,7 +285,11 @@ final class DictationQueue {
                                                             in: context, timestamp: row.timestamp)
         job.saved = persist()
         DashboardStatsCache.statsDidChange()
-        if job.saved { NotificationCenter.default.post(name: .transcriptionCompleted, object: row) }
+        if job.saved {
+            NotificationCenter.default.post(name: .transcriptionCompleted, object: row, userInfo: ["dictation": paste])
+        } else {
+            notify(job, dictateText("History unavailable.", "История недоступна."))
+        }
         if paste {
             let outcome = await CursorPaster.startPasteAtCursor(result, sendKey: job.sendKey).value
             if job.sendKey.isEnabled && outcome.result.didPostPasteCommand && !job.canceled {

@@ -25,7 +25,7 @@ struct DictationRetryButtons: View {
             }
         }
         .controlSize(.small)
-        .disabled(row.availableHistoryAudioURL == nil || row.transcriptionStatus == TranscriptionStatus.pending.rawValue)
+        .disabled(engine.recordingState != .idle || row.availableHistoryAudioURL == nil || row.transcriptionStatus == TranscriptionStatus.pending.rawValue)
     }
 
     @ViewBuilder private func actions(_ duration: Double) -> some View {

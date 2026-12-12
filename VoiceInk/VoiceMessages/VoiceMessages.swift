@@ -36,6 +36,9 @@ struct VoiceMessagesModel: Codable, Hashable, Identifiable {
     var minutesMultiplier: Double?
     var maxFileSizeBytes: Int?
     var maxDurationSeconds: Double?
+    var supportsContext: Bool?
+
+    var usesContext: Bool { supportsContext ?? (id != "fast") }
 
     var name: String { displayName ?? id }
     var title: String { [emoji, name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
@@ -119,12 +122,14 @@ enum VoiceMessagesAPI {
 /// Voice Messages API answers that need a clear message instead of a raw HTTP error.
 enum VoiceMessagesAPIError: LocalizedError {
     case invalidKey
+    case accessDenied
     case outOfMinutes
     case busy, rateLimited, tooLarge, tooLong
 
     init?(statusCode: Int, data: Data) {
         switch statusCode {
         case 401: self = .invalidKey
+        case 403: self = .accessDenied
         case 402: self = .outOfMinutes
         case 413: self = .tooLarge
         case 400, 429:
@@ -144,6 +149,8 @@ enum VoiceMessagesAPIError: LocalizedError {
         switch self {
         case .invalidKey:
             String(localized: "Your Voice Messages key is not valid. Get a new key in @my_voice_messages_bot.")
+        case .accessDenied:
+            dictateText("Dictate access isn’t enabled for this account.", "Для этого аккаунта пока нет доступа к Dictate.")
         case .outOfMinutes:
             String(localized: "You're out of minutes. Top up in @my_voice_messages_bot.")
         case .busy:

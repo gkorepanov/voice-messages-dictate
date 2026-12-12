@@ -18,14 +18,15 @@ extension Recorder {
     func startHardwareRecording(
         _ recorder: CoreAudioRecorder,
         to url: URL,
-        deviceID: AudioDeviceID
+        deviceID: AudioDeviceID,
+        appendingAfter frames: Int
     ) async throws {
         let selectedChannels = deviceManager.selectedInputChannels(for: deviceID)
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             audioSetupQueue.async {
                 do {
                     try recorder.startRecording(
-                        toOutputFile: url, deviceID: deviceID, selectedInputChannels: selectedChannels
+                        toOutputFile: url, deviceID: deviceID, selectedInputChannels: selectedChannels, appendingAfter: frames
                     )
                     continuation.resume()
                 } catch {

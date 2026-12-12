@@ -50,7 +50,7 @@ class Recorder: NSObject, ObservableObject {
         schedulePrepareForCurrentDevice(reason: "init")
     }
 
-    func startRecording(toOutputFile url: URL) async throws {
+    func startRecording(toOutputFile url: URL, appendingAfter frames: Int = 0) async throws {
         let resolution = deviceManager.resolveCurrentRecordingDevice()
         guard var deviceID = resolution.deviceID else {
             onAudioChunk = nil
@@ -77,7 +77,7 @@ class Recorder: NSObject, ObservableObject {
 
         do {
             do {
-                try await startHardwareRecording(coreAudioRecorder, to: url, deviceID: deviceID)
+                try await startHardwareRecording(coreAudioRecorder, to: url, deviceID: deviceID, appendingAfter: frames)
             } catch {
                 let retryResolution = deviceManager.resolveCurrentRecordingDevice(excluding: deviceID)
                 guard deviceManager.isClamshellClosed,
@@ -89,7 +89,7 @@ class Recorder: NSObject, ObservableObject {
 
                 deviceID = fallbackDeviceID
                 deviceManager.beginRecordingSetup(deviceID: fallbackDeviceID)
-                try await startHardwareRecording(coreAudioRecorder, to: url, deviceID: fallbackDeviceID)
+                try await startHardwareRecording(coreAudioRecorder, to: url, deviceID: fallbackDeviceID, appendingAfter: frames)
             }
 
             deviceManager.recordingDidStart(deviceID: deviceID)

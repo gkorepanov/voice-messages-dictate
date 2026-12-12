@@ -99,6 +99,9 @@ struct VoiceMessagesKeyStatus: View {
             case .invalid:
                 Image(systemName: "xmark.circle.fill").foregroundStyle(AppTheme.Status.error)
                 Text("This key doesn't work. Get a fresh one in the bot.")
+            case .denied:
+                Image(systemName: "lock.fill").foregroundStyle(AppTheme.Status.warningStrong)
+                Text(VoiceMessagesAPIError.accessDenied.localizedDescription)
             case .unreachable:
                 Image(systemName: "wifi.exclamationmark").foregroundStyle(AppTheme.Status.warningStrong)
                 Text("Can't reach Voice Messages right now. The key is saved.")

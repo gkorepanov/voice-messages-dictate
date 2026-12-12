@@ -37,14 +37,33 @@ struct DictationAudioTests {
         #expect(file.processingFormat.sampleRate == 16_000)
     }
 
-    @Test func pauseSearchStaysInsideLastMinuteAtSecondBoundary() {
+    @Test func addingSpeechAfterStopKeepsOriginalSamplesAndRestartsCounter() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let first = try CaptureWAV(url)
+        try first.append(Data(repeating: 1, count: 32_000))
+        try first.close()
+        let next = try CaptureWAV(url, appendingAfter: 16_000)
+        try next.append(Data(repeating: 2, count: 8_000))
+        #expect(next.bytes == 8_000)
+        try next.close()
+        let audio = try AVAudioFile(forReading: url)
+        #expect(audio.length == 20_000)
+        let data = try Data(contentsOf: url).dropFirst(CaptureWAV.headerBytes)
+        #expect(data == Data(repeating: 1, count: 32_000) + Data(repeating: 2, count: 8_000))
+    }
+
+    @Test func resumedAudioGetsAFullWindowAfterThePreviousPause() {
         let rate = DictationStream.rate
-        let frames: [DictationStream.Frame] = [
-            (0..<(542 * rate), 0.05), (542 * rate..<550 * rate, 0.87),
-            (550 * rate..<554 * rate, 0.2), (554 * rate..<560 * rate, 0.1),
-            (560 * rate..<595 * rate, 0.95), (595 * rate..<610 * rate, 0.02)
+        let start = 260 * rate // 4:20
+        var frames: [DictationStream.Frame] = [(start..<300 * rate, 0.05)]
+        #expect(DictationStream.nextCut(frames, from: start) == nil)
+        frames += [
+            (300 * rate..<495 * rate, 0.05), (495 * rate..<510 * rate, 0.87),
+            (510 * rate..<514 * rate, 0.2), (514 * rate..<520 * rate, 0.1),
+            (520 * rate..<555 * rate, 0.95), (555 * rate..<561 * rate, 0.02)
         ]
-        #expect(DictationStream.cut(frames, at: 600 * rate) == 555 * rate)
+        #expect(DictationStream.nextCut(frames, from: start) == 515 * rate)
     }
 
     @Test func isolatedClickDoesNotHideAWordImmediatelyAfterIt() throws {
