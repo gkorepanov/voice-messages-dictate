@@ -423,7 +423,7 @@ private final class ShortcutMonitorWorker: @unchecked Sendable {
     }
 
     private func observeInputPolicy() -> Bool {
-        let allowed = allowsInput()
+        let allowed = allowsInput() && ShortcutRecorderModel.capturedAction == nil
         if lastInputAllowed != allowed {
             lastInputAllowed = allowed
             // Invalidate queued actions even when their keys are already released.

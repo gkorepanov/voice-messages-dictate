@@ -30,10 +30,10 @@ struct DictationRetryButtons: View {
 
     @ViewBuilder private func actions(_ duration: Double) -> some View {
         ForEach(account.models) { mode in
-            let action = mode.id == "smart" ? dictateText("Improve with ", "Улучшить через ") : dictateText("Retry ", "Повторить ")
-            Button(action + mode.name + cost(duration, mode)) {
+            Button(dictateText("Try with ", "Попробовать с ") + mode.name + cost(duration, mode)) {
                 engine.dictations.retry(row, mode: mode)
             }
+            .buttonStyle(DictationButton())
         }
         if account.models.isEmpty {
             Button(dictateText("Load models", "Загрузить модели")) { Task { await account.refreshModels() } }
@@ -48,10 +48,38 @@ struct DictationRetryButtons: View {
     }
 }
 
+struct DictationInputOptions: View {
+    @ObservedObject var devices: AudioDeviceManager
+    static var systemLabel: String { dictateText("System Default", "Системный микрофон") }
+
+    var body: some View {
+        let active = devices.getCurrentDevice()
+        let current = devices.availableDevices.first { $0.id == active }?.name
+        let system = devices.inputMode == .systemDefault
+        Button {
+            devices.selectInputMode(.systemDefault)
+        } label: {
+            let name = Self.systemLabel + (system ? current.map { " · " + $0 } ?? "" : "")
+            if system { Label(name, systemImage: "checkmark") } else { Text(name) }
+        }
+        Divider()
+        ForEach(devices.availableDevices, id: \.uid) { device in
+            Button {
+                devices.selectDeviceAndSwitchToCustomMode(id: device.id)
+            } label: {
+                if !system && device.id == active {
+                    Label(device.name, systemImage: "checkmark")
+                } else {
+                    Text(device.name)
+                }
+            }
+        }
+    }
+}
+
 struct DictationHome: View {
     @EnvironmentObject private var shortcuts: RecordingShortcutManager
     @EnvironmentObject private var navigation: MainWindowNavigation
-    @State private var editingShortcut = false
     @State private var shortcut = ShortcutStore.shortcut(for: .primaryRecording)
     @ObservedObject private var account = VoiceMessagesAccount.shared
     @ObservedObject private var devices = AudioDeviceManager.shared
@@ -95,39 +123,25 @@ struct DictationHome: View {
     }
 
     private var header: some View {
-        Button { editingShortcut = true } label: {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(instruction.title).font(.system(size: 19, weight: .semibold))
-                    Text(instruction.hint).font(.system(size: 13)).foregroundStyle(DictationPalette.secondary)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Image(systemName: "keyboard").font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(DictationPalette.blue).frame(width: 40, height: 34)
-                    .background(DictationPalette.surface, in: RoundedRectangle(cornerRadius: 10))
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(instruction.title).font(.system(size: 19, weight: .semibold))
+                Text(instruction.hint).font(.system(size: 13)).foregroundStyle(DictationPalette.secondary)
             }
-            .padding(.horizontal, 4)
-            .contentShape(Rectangle())
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            ShortcutRecorder(action: .primaryRecording, prominent: true) {
+                shortcuts.primaryRecordingShortcut = .custom
+                shortcuts.updateShortcutStatus()
+            }
         }
-        .buttonStyle(.plain)
-        .help(dictateText("Change shortcut", "Изменить хоткей"))
-        .popover(isPresented: $editingShortcut) {
-            HStack {
-                Text(dictateText("Dictation shortcut", "Хоткей диктовки"))
-                ShortcutRecorder(action: .primaryRecording) {
-                    shortcuts.primaryRecordingShortcut = .custom
-                    shortcuts.updateShortcutStatus()
-                    editingShortcut = false
-                }
-            }.padding()
-        }
+        .padding(.horizontal, 4)
     }
 
     private var instruction: (title: String, hint: String) {
         guard shortcuts.primaryRecordingShortcut == .custom, let key = shortcut?.displayString else {
             return (dictateText("Set a dictation shortcut", "Назначьте хоткей диктовки"),
-                    dictateText("Click here to choose your keys.", "Нажмите здесь, чтобы выбрать сочетание клавиш."))
+                    dictateText("Click the key to choose a shortcut.", "Нажмите на клавишу справа, чтобы выбрать сочетание."))
         }
         let ru = key.replacingOccurrences(of: "Right ", with: "правый ").replacingOccurrences(of: "Left ", with: "левый ")
         let hold = dictateText("Hold \(key) to speak", "Удерживайте \(ru) и говорите")
@@ -166,13 +180,11 @@ struct DictationHome: View {
         HStack(spacing: 12) {
             let active = devices.getCurrentDevice()
             Menu {
-                Button(dictateText("System default", "Системный")) { devices.selectInputMode(.systemDefault) }
-                Divider()
-                ForEach(devices.availableDevices, id: \.uid) { device in
-                    Button(device.name) { devices.selectDeviceAndSwitchToCustomMode(id: device.id) }
-                }
+                DictationInputOptions(devices: devices)
             } label: {
-                selection(devices.availableDevices.first { $0.id == active }?.name ?? dictateText("Microphone", "Микрофон"))
+                selection(devices.inputMode == .systemDefault
+                          ? DictationInputOptions.systemLabel
+                          : devices.availableDevices.first { $0.id == active }?.name ?? dictateText("Microphone", "Микрофон"))
             }
             Spacer(minLength: 0)
             Button { VoiceMessagesAccount.openBot(VoiceMessages.topUpURL) } label: {

@@ -6,26 +6,25 @@ final class SoundPlaybackEngine: @unchecked Sendable {
     private enum Sound {
         case start
         case stop
-        case esc
+        case error
     }
 
     private static let builtInVolume: Float = 0.3
     private static let customVolume: Float = 1.0
-    private static let escVolume: Float = 0.2
 
     private let queue = DispatchQueue(label: "com.prakashjoshipax.voiceink.soundPlayback", qos: .userInitiated)
     private let logger = Logger(subsystem: "com.prakashjoshipax.voiceink", category: "SoundPlaybackEngine")
 
     private var startSound: AVAudioPlayer?
     private var stopSound: AVAudioPlayer?
-    private var escSound: AVAudioPlayer?
+    private var errorSound: AVAudioPlayer?
     private var customStartSound: AVAudioPlayer?
     private var customStopSound: AVAudioPlayer?
 
     func setup(
         defaultStartURL: URL?,
         defaultStopURL: URL?,
-        defaultEscURL: URL?,
+        errorURL: URL?,
         customStartURL: URL?,
         customStopURL: URL?
     ) {
@@ -34,7 +33,7 @@ final class SoundPlaybackEngine: @unchecked Sendable {
 
             self.startSound = self.makePlayer(from: defaultStartURL, volume: Self.builtInVolume)
             self.stopSound = self.makePlayer(from: defaultStopURL, volume: Self.builtInVolume)
-            self.escSound = self.makePlayer(from: defaultEscURL, volume: Self.escVolume)
+            self.errorSound = self.makePlayer(from: errorURL, volume: Self.builtInVolume)
             self.reloadCustomSoundsOnQueue(startURL: customStartURL, stopURL: customStopURL)
         }
     }
@@ -53,8 +52,16 @@ final class SoundPlaybackEngine: @unchecked Sendable {
         play(.stop, level: level)
     }
 
-    func playEscSound(level: Double) {
-        play(.esc, level: level)
+    func playErrorSound(level: Double) {
+        play(.error, level: level)
+    }
+
+    func stopErrorSound() {
+        queue.async { [weak self] in
+            guard let player = self?.errorSound, player.isPlaying else { return }
+            player.stop()
+            player.currentTime = 0
+        }
     }
 
     private func reloadCustomSoundsOnQueue(startURL: URL?, stopURL: URL?) {
@@ -82,9 +89,9 @@ final class SoundPlaybackEngine: @unchecked Sendable {
             case .stop:
                 player = self.customStopSound ?? self.stopSound
                 baseVolume = self.customStopSound != nil ? Self.customVolume : Self.builtInVolume
-            case .esc:
-                player = self.escSound
-                baseVolume = Self.escVolume
+            case .error:
+                player = self.errorSound
+                baseVolume = Self.builtInVolume
             }
 
             guard let player else { return }

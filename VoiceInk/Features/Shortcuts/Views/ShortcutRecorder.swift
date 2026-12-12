@@ -1,10 +1,12 @@
 import AppKit
 import Carbon.HIToolbox
 import SwiftUI
+import os
 
 struct ShortcutRecorder: View {
     let action: ShortcutAction
     let defaultShortcut: Shortcut?
+    let prominent: Bool
     let onShortcutChanged: () -> Void
 
     @StateObject private var recorder = ShortcutRecorderModel()
@@ -14,10 +16,12 @@ struct ShortcutRecorder: View {
     init(
         action: ShortcutAction,
         defaultShortcut: Shortcut? = nil,
+        prominent: Bool = false,
         onShortcutChanged: @escaping () -> Void = {}
     ) {
         self.action = action
         self.defaultShortcut = defaultShortcut
+        self.prominent = prominent
         self.onShortcutChanged = onShortcutChanged
         _shortcut = State(initialValue: ShortcutStore.shortcut(for: action))
     }
@@ -32,21 +36,22 @@ struct ShortcutRecorder: View {
                         name: Self.shortcutRecordingDidStart,
                         object: recorderID
                     )
-                    clearShortcutBeforeRecording()
+                    if action != .primaryRecording { clearShortcutBeforeRecording() }
                     recorder.start(action: action) { newShortcut in
                         shortcut = newShortcut
                         onShortcutChanged()
                     }
                 }
             } label: {
-                ShortcutVisualization(
-                    shortcut: displayedShortcut,
-                    isRecording: recorder.isRecording
-                )
+                if prominent {
+                    DictationKey(shortcut: displayedShortcut, recording: recorder.isRecording)
+                } else {
+                    ShortcutVisualization(shortcut: displayedShortcut, isRecording: recorder.isRecording)
+                }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(accessibilityLabel)
-            .help(accessibilityLabel)
+            .help(prominent ? dictateText("Change shortcut", "Изменить хоткей") : accessibilityLabel)
 
         }
         .onReceive(NotificationCenter.default.publisher(for: ShortcutStore.shortcutDidChange)) { notification in
@@ -90,6 +95,29 @@ struct ShortcutRecorder: View {
     }
 
     private static let shortcutRecordingDidStart = Notification.Name("ShortcutRecorderRecordingDidStart")
+}
+
+private struct DictationKey: View {
+    let shortcut: Shortcut?
+    let recording: Bool
+
+    var body: some View {
+        let prompt = recording ? dictateText("Press keys…", "Нажмите клавиши…") : dictateText("Set shortcut", "Назначить")
+        Text(shortcut?.displayString ?? prompt)
+            .font(.system(size: 17, weight: .semibold, design: .rounded))
+            .lineLimit(1).minimumScaleFactor(0.75)
+            .foregroundStyle(recording ? Color.white : DictationPalette.ink)
+            .padding(.horizontal, 16)
+            .frame(minWidth: 102, maxWidth: 190, minHeight: 40)
+            .fixedSize(horizontal: true, vertical: false)
+            .background {
+                let key = RoundedRectangle(cornerRadius: 11, style: .continuous)
+                key.fill(DictationPalette.secondary.opacity(0.28)).offset(y: 2)
+                key.fill(recording ? Color(red: 0.04, green: 0.42, blue: 0.76) : DictationPalette.surface)
+                    .overlay(key.strokeBorder(DictationPalette.secondary.opacity(0.19), lineWidth: 1))
+            }
+            .contentShape(Rectangle())
+    }
 }
 
 struct ShortcutVisualization: View {
@@ -163,6 +191,10 @@ private struct ShortcutKeyCap: View {
 
 @MainActor
 final class ShortcutRecorderModel: ObservableObject {
+    // The global event tap runs off the main thread. Let the local editor receive
+    // the old shortcut too, without triggering a recording or clearing its binding.
+    private nonisolated static let capture = OSAllocatedUnfairLock<ShortcutAction?>(initialState: nil)
+    nonisolated static var capturedAction: ShortcutAction? { capture.withLock { $0 } }
     private static weak var activeRecorder: ShortcutRecorderModel?
     private static var activeRecorderID: UUID?
 
@@ -201,7 +233,7 @@ final class ShortcutRecorderModel: ObservableObject {
         Self.activeRecorder = self
         Self.activeRecorderID = recorderID
         previewShortcut = nil
-        ShortcutDiagnostics.setCaptureAction(action)
+        Self.capture.withLock { $0 = action }
         ShortcutDiagnostics.notice("capture action=\(action.storageName) result=started")
         installRecordingMonitor()
         guard localMonitor != nil else {
@@ -246,7 +278,7 @@ final class ShortcutRecorderModel: ObservableObject {
         if Self.activeRecorderID == recorderID {
             Self.activeRecorder = nil
             Self.activeRecorderID = nil
-            ShortcutDiagnostics.setCaptureAction(nil)
+            Self.capture.withLock { $0 = nil }
         }
         isRecording = false
         previewShortcut = nil

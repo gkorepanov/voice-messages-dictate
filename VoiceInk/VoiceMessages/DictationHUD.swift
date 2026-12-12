@@ -19,6 +19,11 @@ final class DictationHUD: NSPanel {
     static let height: CGFloat = 52
     static let bottomInset: CGFloat = 24
     static weak var current: DictationHUD?
+    private(set) var atTop = false
+
+    static func usesTop(_ style: RecorderPanelStyle, on screen: NSScreen) -> Bool {
+        style == .notch || (style == .hybrid && screen.safeAreaInsets.top > 0)
+    }
 
     static func leftEdge(for width: CGFloat, on screen: NSScreen) -> CGFloat {
         (screen.frame.midX - width / 2).rounded()
@@ -44,13 +49,17 @@ final class DictationHUD: NSPanel {
     func dismiss() {
         // Release the recording hotkey immediately, even while the message is visible.
         guard dismissal == nil else { return }
+        let display = screen
         orderOut(nil)
         contentView = nil
+        NotificationManager.shared.recorderDismissed(on: display, atTop: atTop)
     }
 
     func present(_ engine: VoiceInkEngine, screen: NSScreen, style: RecorderPanelStyle) {
         let notch = screen.safeAreaInsets.top > 0
-        let top = style == .notch || (style == .hybrid && notch)
+        let top = Self.usesTop(style, on: screen)
+        atTop = top
+        NotificationManager.shared.recorderPresented()
         var gap: CGFloat = 0
         if top && notch, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             gap = right.minX - left.maxX + 16
@@ -111,7 +120,7 @@ private struct RecordingPill: View {
                 if feedback.silent {
                     Text(PillFeedback.message)
                         .font(.system(size: 13, weight: .medium))
-                        .frame(width: top ? 150 : 128)
+                        .frame(width: top ? 150 : 128, alignment: top ? .center : .leading)
                 } else {
                     HStack(spacing: top ? 12 : 8) {
                         Group {

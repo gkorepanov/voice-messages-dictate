@@ -89,19 +89,7 @@ struct MenuBarView: View {
             }
 
             Menu {
-                ForEach(audioDeviceManager.availableDevices, id: \.id) { device in
-                    Button {
-                        audioDeviceManager.selectDeviceAndSwitchToCustomMode(id: device.id)
-                    } label: {
-                        let isActive = audioDeviceManager.getCurrentDevice() == device.id
-                        Text(isActive ? "\(device.name)  ✓" : device.name)
-                    }
-                }
-
-                if audioDeviceManager.availableDevices.isEmpty {
-                    Text("No devices available")
-                        .foregroundColor(AppTheme.Text.secondary)
-                }
+                DictationInputOptions(devices: audioDeviceManager)
             } label: {
                 HStack {
                     Image(systemName: "mic.fill")

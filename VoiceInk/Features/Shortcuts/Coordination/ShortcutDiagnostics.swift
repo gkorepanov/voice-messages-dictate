@@ -43,18 +43,13 @@ enum ShortcutDiagnostics {
     @MainActor private static var lastEnvironment: String?
     @MainActor private static var lastEnvironmentCheck: TimeInterval?
     @MainActor private static var recordingContext: (() -> String)?
-    private static let captureAction = OSAllocatedUnfairLock<ShortcutAction?>(initialState: nil)
 
     @MainActor static func logSessionStart() {
         notice("diagnostics schema=4 processID=\(ProcessInfo.processInfo.processIdentifier) version=\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown") build=\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "unknown") inputTrace=shortcut-monitors")
     }
 
-    @MainActor static func setCaptureAction(_ action: ShortcutAction?) {
-        captureAction.withLock { $0 = action }
-    }
-
     static var captureSummary: String {
-        captureAction.withLock { $0?.storageName ?? "none" }
+        ShortcutRecorderModel.capturedAction?.storageName ?? "none"
     }
 
 

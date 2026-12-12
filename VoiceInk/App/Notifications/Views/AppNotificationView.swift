@@ -7,6 +7,8 @@ struct AppNotificationView: View {
     let onTap: (() -> Void)?
     var actionButton: (label: String, action: () -> Void)? = nil
 
+    var topInset: CGFloat? = nil
+
     enum NotificationType {
         case error
         case warning
@@ -36,13 +38,14 @@ struct AppNotificationView: View {
     }
 
     var body: some View {
+        let top = topInset != nil
         let font = NSFont.systemFont(ofSize: 13, weight: .medium)
         let textWidth = min(300, ceil((title as NSString).size(withAttributes: [.font: font]).width) + 2)
         HStack(spacing: 10) {
             Image("DictateMark").resizable().interpolation(.high).frame(width: 34, height: 34)
             Text(title)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Color(red: 0.08, green: 0.16, blue: 0.24))
+                .foregroundStyle(top ? .white : Color(red: 0.08, green: 0.16, blue: 0.24))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: textWidth, alignment: .leading)
@@ -65,13 +68,21 @@ struct AppNotificationView: View {
                 .accessibilityLabel(Text("Close"))
             }
         }
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, top ? .dark : .light)
         .fixedSize()
-        .padding(.leading, 9).padding(.trailing, 16).padding(.vertical, 9)
-        .background(LinearGradient(colors: [.white, Color(red: 0.94, green: 0.98, blue: 1)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white, lineWidth: 1))
+        .padding(.leading, top ? 22 : 9).padding(.trailing, top ? 22 : 16)
+        .padding(.vertical, 9)
+        .padding(.top, topInset ?? 0)
+        .background {
+            if top {
+                UnevenRoundedRectangle(bottomLeadingRadius: 19, bottomTrailingRadius: 19).fill(.black)
+            } else {
+                let outline = RoundedRectangle(cornerRadius: 22, style: .continuous)
+                outline.fill(LinearGradient(colors: [.white, Color(red: 0.94, green: 0.98, blue: 1)],
+                                            startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(outline.strokeBorder(.white, lineWidth: 1))
+            }
+        }
         .contentShape(Rectangle())
         // A click anywhere runs the notification's action, if any, and dismisses it.
         .onTapGesture {
