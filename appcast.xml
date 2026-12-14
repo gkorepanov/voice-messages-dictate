@@ -8,7 +8,7 @@
       <sparkle:version>86</sparkle:version>
       <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.0/VoiceMessagesDictate.dmg" length="6601219" type="application/octet-stream" sparkle:edSignature="HLZGT6wvl8Rl96+FdYfhln8pIfPTXNki5c1ItnphHLRb69Un+eE54jSMCtfBiqueIUUlDAyt5YuuotNlKHzRDQ==" />
+      <enclosure url="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.0/VoiceMessagesDictate-1.5.0.dmg" length="6601219" type="application/octet-stream" sparkle:edSignature="HLZGT6wvl8Rl96+FdYfhln8pIfPTXNki5c1ItnphHLRb69Un+eE54jSMCtfBiqueIUUlDAyt5YuuotNlKHzRDQ==" />
     </item>
   </channel>
 </rss>
