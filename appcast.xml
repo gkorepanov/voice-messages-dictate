@@ -3,12 +3,14 @@
   <channel>
     <title>Voice Messages Dictate</title>
     <item>
-      <title>Voice Messages Dictate 1.5.2</title>
-      <pubDate>Sun, 20 Dec 2026 01:21:32 GMT</pubDate>
-      <sparkle:version>90</sparkle:version>
-      <sparkle:shortVersionString>1.5.2</sparkle:shortVersionString>
+      <title>Voice Messages Dictate 1.5.3</title>
+      <description xml:lang="en">Smart now transcribes long recordings faster.</description>
+      <description xml:lang="ru">В режиме Smart длинные записи теперь распознаются быстрее.</description>
+      <pubDate>Sun, 20 Dec 2026 23:15:50 GMT</pubDate>
+      <sparkle:version>91</sparkle:version>
+      <sparkle:shortVersionString>1.5.3</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.2/VoiceMessagesDictate-1.5.2.dmg" length="6604473" type="application/octet-stream" sparkle:edSignature="cYjAFveDEmnwk98+je5lhtF+Tl90X+hoPqx/W8IeYtYs1cevBRgxiH67Xzwgh1ts77L8tz7kxUbUFg8EHDX/BQ==" />
+      <enclosure url="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.3/VoiceMessagesDictate-1.5.3.dmg" length="6607682" type="application/octet-stream" sparkle:edSignature="EqTsqcJX8l/Cqq4r8hrWLhca38gjgPpRMZ4kIeaDBuaYyGjSIOHAtxMnbKdeTG2g4TmAYXNKutPSmP88txTuBQ==" />
     </item>
   </channel>
 </rss>
