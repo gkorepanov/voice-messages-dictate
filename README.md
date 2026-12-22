@@ -1,7 +1,7 @@
 ![Voice Messages Dictate — голосовой ввод в любом приложении Mac](images/dictate.png)
 
 <p align="center">
-  <strong><a href="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.5/VoiceMessagesDictate-1.5.5.dmg">Скачать для Mac ↓</a></strong>
+  <strong><a href="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.6/VoiceMessagesDictate-1.5.6.dmg">Скачать для Mac ↓</a></strong>
   &nbsp; · &nbsp; Apple Silicon &nbsp; · &nbsp; macOS 15+
   &nbsp; · &nbsp; <a href="https://github.com/gkorepanov/voice-messages-dictate/releases">Что нового</a>
 </p>
@@ -20,6 +20,8 @@
 4. Скажите пару слов на пробном экране. Текст появится прямо в нём.
 
 Для распознавания нужен интернет. У Dictate и бота общий баланс минут. Его видно слева в окне приложения.
+
+Теперь можно видеть слова прямо во время диктовки на русском и английском. В разделе «Настройки → Интерфейс» включите «Показывать превью распознанного текста».
 
 ## Две клавиши на выбор
 
@@ -55,9 +57,11 @@ Dictate автоматически проверяет обновления. Пр
 <details>
 <summary><strong>Quick start in English</strong></summary>
 
-[Download Dictate for Mac](https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.5/VoiceMessagesDictate-1.5.5.dmg) and drag it to Applications. Open the app, connect [Voice Messages](https://t.me/my_voice_messages_bot), then grant microphone and accessibility access. Dictate uses your bot minutes and needs an internet connection.
+[Download Dictate for Mac](https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.6/VoiceMessagesDictate-1.5.6.dmg) and drag it to Applications. Open the app, connect [Voice Messages](https://t.me/my_voice_messages_bot), then grant microphone and accessibility access. Dictate uses your bot minutes and needs an internet connection.
 
 Hold the right Option key for Smart or the right Shift key for Fast. Release to insert the transcript. For hands-free dictation, press once to start and again to finish. Press Esc to cancel.
+
+See words appear as you dictate in English or Russian. In Settings → Interface, turn on “Show live text preview”.
 
 Upgrading from 1.4.2 or earlier? Save important recordings separately before updating. Sign in again and set up your preferences. Earlier history does not transfer automatically.
 

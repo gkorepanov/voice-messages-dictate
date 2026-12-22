@@ -3,14 +3,15 @@
   <channel>
     <title>Voice Messages Dictate</title>
     <item>
-      <title>Voice Messages Dictate 1.5.5</title>
-      <description xml:lang="en">You can now track upload and transcription progress. Keyboard shortcuts are more reliable. Fixed a crash when closing your Mac lid during dictation.</description>
-      <description xml:lang="ru">Теперь видно, как идёт загрузка и распознавание записи. Горячие клавиши работают надёжнее. Исправлен сбой при закрытии крышки Mac во время диктовки.</description>
-      <pubDate>Mon, 21 Dec 2026 22:50:56 GMT</pubDate>
-      <sparkle:version>100</sparkle:version>
-      <sparkle:shortVersionString>1.5.5</sparkle:shortVersionString>
+      <title>Voice Messages Dictate 1.5.6</title>
+      <description xml:lang="en">See words appear as you dictate in English or Russian. In Settings → Interface, turn on “Show live text preview”.</description>
+      <description xml:lang="ru">Теперь можно видеть слова прямо во время диктовки на русском и английском. В разделе «Настройки → Интерфейс» включите «Показывать превью распознанного текста».</description>
+      <pubDate>Tue, 22 Dec 2026 16:25:04 GMT</pubDate>
+      <sparkle:version>107</sparkle:version>
+      <sparkle:shortVersionString>1.5.6</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.5/VoiceMessagesDictate-1.5.5.dmg" length="6707089" type="application/octet-stream" sparkle:edSignature="aI/EE7BuMJDREkHT1X7mVDpRS/RWCHvGZ8kSk7uwETJuDCnDSnafRAslFHhyh+LGb42kDYL1sKG2nC+R3VHhAA==" />
+      <enclosure url="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.6/VoiceMessagesDictate-1.5.6.dmg" length="6780341" type="application/octet-stream" sparkle:edSignature="ilTWwpIeAMYjcNkGG5ca/vmXOwbkO+ZqBU4EsQ4p+fgBsMUkO+alxG1wEPlW8Btm5cTtynNbl4NfouUM55fyDg==" />
+      <sparkle:phasedRolloutInterval>14400</sparkle:phasedRolloutInterval>
     </item>
   </channel>
 </rss>
