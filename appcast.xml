@@ -13,7 +13,6 @@
       <sparkle:shortVersionString>1.5.8</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
       <enclosure url="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.8/VoiceMessagesDictate-1.5.8.dmg" length="6828937" type="application/octet-stream" sparkle:edSignature="ddmWihySCu4twM/ewCDwPaDIrGnnVBVgD3X7s/B0h0rCPYPwvoe5d1ck859e8S4ED35/zVH9Eb88qzXGQ9JQCQ==" />
-      <sparkle:phasedRolloutInterval>14400</sparkle:phasedRolloutInterval>
     </item>
   </channel>
 </rss>
