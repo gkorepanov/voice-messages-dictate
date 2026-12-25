@@ -1,7 +1,7 @@
 ![Voice Messages Dictate — голосовой ввод в любом приложении Mac](images/dictate.png)
 
 <p align="center">
-  <strong><a href="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.8/VoiceMessagesDictate-1.5.8.dmg">Скачать для Mac ↓</a></strong>
+  <strong><a href="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.9/VoiceMessagesDictate-1.5.9.dmg">Скачать для Mac ↓</a></strong>
   &nbsp; · &nbsp; Apple Silicon &nbsp; · &nbsp; macOS 15+
   &nbsp; · &nbsp; <a href="https://github.com/gkorepanov/voice-messages-dictate/releases">Что нового</a>
 </p>
@@ -57,7 +57,7 @@ Dictate автоматически проверяет обновления. Пр
 <details>
 <summary><strong>Quick start in English</strong></summary>
 
-[Download Dictate for Mac](https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.8/VoiceMessagesDictate-1.5.8.dmg) and drag it to Applications. Open the app, connect [Voice Messages](https://t.me/my_voice_messages_bot), then grant microphone and accessibility access. Dictate uses your bot minutes and needs an internet connection.
+[Download Dictate for Mac](https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.9/VoiceMessagesDictate-1.5.9.dmg) and drag it to Applications. Open the app, connect [Voice Messages](https://t.me/my_voice_messages_bot), then grant microphone and accessibility access. Dictate uses your bot minutes and needs an internet connection.
 
 Hold the right Option key for Smart or the right Shift key for Fast. Release to insert the transcript. For hands-free dictation, press once to start and again to finish. Press Esc to cancel.
 

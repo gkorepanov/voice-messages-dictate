@@ -3,16 +3,24 @@
   <channel>
     <title>Voice Messages Dictate</title>
     <item>
-      <title>Voice Messages Dictate 1.5.8</title>
-      <description xml:lang="en">You can now disable Esc to cancel dictation or choose a different keyboard shortcut in Settings.</description>
-      <description xml:lang="ru">Теперь можно отключить отмену диктовки по Esc или назначить другое сочетание клавиш в настройках.</description>
-      <pubDate>Wed, 23 Dec 2026 12:07:21 GMT</pubDate>
-      <dictate:summaryRu>Своя клавиша для отмены диктовки</dictate:summaryRu>
-      <dictate:summaryEn>Custom shortcut for canceling dictation</dictate:summaryEn>
-      <sparkle:version>113</sparkle:version>
-      <sparkle:shortVersionString>1.5.8</sparkle:shortVersionString>
+      <title>Voice Messages Dictate 1.5.9</title>
+      <description xml:lang="en">Faster transcription of long recordings with ChatGPT.
+
+Dictate now automatically adds a space after dictation. You can turn this off in Advanced Settings.
+
+You can now free up Right Shift by disabling the secondary dictation shortcut.</description>
+      <description xml:lang="ru">Длинные записи с ChatGPT распознаются быстрее.
+
+После диктовки автоматически добавляется пробел. Эту функцию можно отключить в расширенных настройках.
+
+Теперь можно освободить правый Shift, отключив дополнительную клавишу диктовки.</description>
+      <pubDate>Fri, 25 Dec 2026 10:42:13 GMT</pubDate>
+      <dictate:summaryRu>После диктовки пробел ставится сам</dictate:summaryRu>
+      <dictate:summaryEn>Automatic space after dictation</dictate:summaryEn>
+      <sparkle:version>124</sparkle:version>
+      <sparkle:shortVersionString>1.5.9</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.8/VoiceMessagesDictate-1.5.8.dmg" length="6828937" type="application/octet-stream" sparkle:edSignature="ddmWihySCu4twM/ewCDwPaDIrGnnVBVgD3X7s/B0h0rCPYPwvoe5d1ck859e8S4ED35/zVH9Eb88qzXGQ9JQCQ==" />
+      <enclosure url="https://github.com/gkorepanov/voice-messages-dictate/releases/download/v1.5.9/VoiceMessagesDictate-1.5.9.dmg" length="6899718" type="application/octet-stream" sparkle:edSignature="kGWazp6DrSKWGRGvmDdYDNxkUz6tvikhAsWQ6LLVFpWkb9Qp1h+fVthRl/XTHE2ziyLPzk9Yc2edIVBkKY5DBQ==" />
     </item>
   </channel>
 </rss>
